@@ -1,0 +1,203 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import styles from "./page.module.css";
+import { getSales, getSaleDetails, getProducts, getClients, Sale, SaleDetail, Product, Client } from "../../../lib/mockData";
+import { Sun, Calendar, CalendarDays, Wallet, Trophy, Gem, BarChart3 } from "lucide-react";
+
+export default function DashboardPage() {
+  const [sales, setSales] = useState<Sale[]>([]);
+  const [details, setDetails] = useState<SaleDetail[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
+
+  // Expandable breakdown state
+  const [breakdownType, setBreakdownType] = useState<'hoy' | 'semana' | 'mes' | 'historico' | null>(null);
+
+  useEffect(() => {
+    Promise.all([getSales(), getSaleDetails(), getProducts(), getClients()]).then(
+      ([s, d, p, c]) => {
+        setSales(s);
+        setDetails(d);
+        setProducts(p);
+        setClients(c);
+      }
+    )
+  }, []);
+
+  const now = new Date();
+  
+  const isSameDay = (d1: Date, d2: Date) => 
+    d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
+  const isSameWeek = (d1: Date, d2: Date) => {
+    const diff = Math.abs(d1.getTime() - d2.getTime());
+    return diff <= 1000 * 60 * 60 * 24 * 7;
+  };
+  const isSameMonth = (d1: Date, d2: Date) => 
+    d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth();
+
+  let ventasDia = 0, ventasSemana = 0, ventasMes = 0, totalIngresos = 0;
+  const listDia: Sale[] = [], listSemana: Sale[] = [], listMes: Sale[] = [];
+
+  sales.forEach(s => {
+    const d = new Date(s.fecha);
+    totalIngresos += s.total;
+    if (isSameDay(now, d)) { ventasDia += s.total; listDia.push(s); }
+    if (isSameWeek(now, d)) { ventasSemana += s.total; listSemana.push(s); }
+    if (isSameMonth(now, d)) { ventasMes += s.total; listMes.push(s); }
+  });
+
+  const getBreakdownList = () => {
+    switch(breakdownType) {
+      case 'hoy': return listDia;
+      case 'semana': return listSemana;
+      case 'mes': return listMes;
+      case 'historico': return sales;
+      default: return [];
+    }
+  };
+
+  const getClientName = (id: string | null) => {
+    if (!id) return "Público General";
+    return clients.find(c => c.id === id)?.nombre || "Desconocido";
+  };
+
+  // Producto más vendido
+  const productSalesCount: Record<string, number> = {};
+  details.forEach(d => {
+    productSalesCount[d.producto_id] = (productSalesCount[d.producto_id] || 0) + d.cantidad;
+  });
+
+  const topProductId = Object.keys(productSalesCount).sort((a, b) => productSalesCount[b] - productSalesCount[a])[0];
+  const topProduct = products.find(p => p.id === topProductId);
+
+  // Cliente más frecuente
+  const clientVisits: Record<string, { count: number, total: number }> = {};
+  sales.forEach(s => {
+    if (!s.cliente_id) return;
+    if (!clientVisits[s.cliente_id]) clientVisits[s.cliente_id] = { count: 0, total: 0 };
+    clientVisits[s.cliente_id].count += 1;
+    clientVisits[s.cliente_id].total += s.total;
+  });
+
+  const topClientId = Object.keys(clientVisits).sort((a, b) => clientVisits[b].total - clientVisits[a].total)[0];
+  const topClient = clients.find(c => c.id === topClientId);
+
+  return (
+    <div>
+      <h1 className="title-main" style={{ marginBottom: "2rem" }}>📊 Panel Analítico</h1>
+
+      <h2 style={{ fontSize: '1.25rem', marginBottom: '1rem', color: 'var(--text-main)'}}>Flujo de Ingresos (Clickeables)</h2>
+      
+      {/* Time KPI Grid */}
+      <div className={styles.grid}>
+        <div className={styles.kpiCard} style={{ cursor: 'pointer' }} onClick={() => setBreakdownType(breakdownType === 'hoy' ? null : 'hoy')}>
+          <div className={styles.kpiLabel} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Sun size={18} /> Ingresos Hoy</div>
+          <div className={styles.kpiValue}>${ventasDia.toFixed(2)}</div>
+          <div style={{ fontSize: '0.75rem', marginTop: 'auto', color: 'var(--primary)'}}>Clic para desglosar</div>
+        </div>
+        <div className={styles.kpiCard} style={{ cursor: 'pointer' }} onClick={() => setBreakdownType(breakdownType === 'semana' ? null : 'semana')}>
+          <div className={styles.kpiLabel} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Calendar size={18} /> Ingresos Esta Semana</div>
+          <div className={styles.kpiValue}>${ventasSemana.toFixed(2)}</div>
+          <div style={{ fontSize: '0.75rem', marginTop: 'auto', color: 'var(--primary)'}}>Clic para desglosar</div>
+        </div>
+        <div className={styles.kpiCard} style={{ cursor: 'pointer' }} onClick={() => setBreakdownType(breakdownType === 'mes' ? null : 'mes')}>
+          <div className={styles.kpiLabel} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><CalendarDays size={18} /> Ingresos Este Mes</div>
+          <div className={styles.kpiValue}>${ventasMes.toFixed(2)}</div>
+          <div style={{ fontSize: '0.75rem', marginTop: 'auto', color: 'var(--primary)'}}>Clic para desglosar</div>
+        </div>
+        <div className={styles.kpiCard} style={{ cursor: 'pointer', borderLeft: '4px solid var(--primary)'}} onClick={() => setBreakdownType(breakdownType === 'historico' ? null : 'historico')}>
+          <div className={styles.kpiLabel} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Wallet size={18} /> Histórico Acumulado</div>
+          <div className={styles.kpiValue}>${totalIngresos.toFixed(2)}</div>
+          <div style={{ fontSize: '0.75rem', marginTop: 'auto', color: 'var(--primary)'}}>Clic para ver todas</div>
+        </div>
+      </div>
+
+      {breakdownType && (
+         <div style={{ background: 'var(--surface)', margin: '1.5rem 0', padding: '1.5rem', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-lg)', border: '2px solid var(--primary)' }}>
+            <h3 style={{ marginBottom: '1rem', color: 'var(--text-main)', display: 'flex', justifyContent: 'space-between' }}>
+               Desglose: {breakdownType.toUpperCase()}
+               <button onClick={() => setBreakdownType(null)} style={{ color: 'var(--primary)', fontWeight: 'bold' }}>✕ Cerrar</button>
+            </h3>
+            {getBreakdownList().length === 0 ? (
+               <p style={{ color: 'var(--text-muted)' }}>No hay tickets en este periodo.</p>
+            ) : (
+               <div style={{ overflowX: 'auto' }}>
+                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem', minWidth: '600px' }}>
+                    <thead>
+                      <tr style={{ background: 'var(--background)', color: 'var(--text-muted)' }}>
+                        <th style={{ padding: '0.75rem' }}>Ticket ID</th>
+                        <th style={{ padding: '0.75rem' }}>Fecha</th>
+                        <th style={{ padding: '0.75rem' }}>Cliente</th>
+                        <th style={{ padding: '0.75rem' }}>Tipo Pago</th>
+                        <th style={{ padding: '0.75rem' }}>Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {getBreakdownList().map(sale => (
+                         <tr key={sale.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                            <td style={{ padding: '0.75rem', fontWeight: 600 }}>#{sale.id}</td>
+                            <td style={{ padding: '0.75rem' }}>{new Date(sale.fecha).toLocaleString()}</td>
+                            <td style={{ padding: '0.75rem' }}>{getClientName(sale.cliente_id)}</td>
+                            <td style={{ padding: '0.75rem' }}>
+                              <span style={{ background: sale.tipo_pago === 'plazos' ? '#fef08a' : '#dcfce7', color: sale.tipo_pago === 'plazos' ? '#854d0e' : '#166534', padding: '0.2rem 0.5rem', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 'bold'}}>
+                                 {sale.tipo_pago.toUpperCase()}
+                              </span>
+                            </td>
+                            <td style={{ padding: '0.75rem', fontWeight: 'bold', color: 'var(--primary)' }}>${sale.total.toFixed(2)}</td>
+                         </tr>
+                      ))}
+                    </tbody>
+                 </table>
+               </div>
+            )}
+         </div>
+      )}
+
+      <h2 style={{ fontSize: '1.25rem', margin: '2rem 0 1rem', color: 'var(--text-main)'}}>Destacados</h2>
+
+      {/* Other KPIs */}
+      <div className={styles.grid}>
+        <div className={styles.kpiCard}>
+          <div className={styles.kpiLabel} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Trophy size={18} /> Producto Estrella</div>
+          <div className={styles.kpiValue} style={{ fontSize: "1.25rem", marginTop: "0.5rem" }}>
+            {topProduct ? topProduct.nombre : "Aún sin datos"}
+          </div>
+        </div>
+
+        <div className={styles.kpiCard}>
+          <div className={styles.kpiLabel} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Gem size={18} /> Mejor Cliente</div>
+          <div className={styles.kpiValue} style={{ fontSize: "1.25rem", marginTop: "0.5rem" }}>
+            {topClient ? topClient.nombre : "Aún sin datos"}
+          </div>
+        </div>
+      </div>
+
+      <div className={styles.chartsContainer}>
+        <div className={styles.chartCard}>
+          <div className={styles.chartTitle}>Top 3 Productos Más Vendidos</div>
+          
+          {Object.entries(productSalesCount)
+            .sort(([,a], [,b]) => b - a)
+            .slice(0, 3)
+            .map(([pId, qty]) => {
+              const p = products.find(x => x.id === pId);
+              const percentage = Math.min((qty / 10) * 100, 100); 
+              return (
+                <div key={pId} className={styles.barRow}>
+                  <div className={styles.barLabel}>{p?.nombre}</div>
+                  <div className={styles.barContainer}>
+                    <div className={styles.barFill} style={{ width: `${percentage}%` }}></div>
+                  </div>
+                  <div className={styles.barValue}>{qty} u.</div>
+                </div>
+              );
+          })}
+          {Object.keys(productSalesCount).length === 0 && (
+             <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>No hay ventas registradas para generar el gráfico.</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

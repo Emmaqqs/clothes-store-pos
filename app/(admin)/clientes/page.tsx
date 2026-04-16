@@ -1,0 +1,209 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import styles from "./page.module.css";
+import { getClients, Client } from "../../../lib/mockData";
+import { Users, Plus, Cake, Gift, CalendarDays, Edit2, History, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from "lucide-react";
+
+export default function ClientesPage() {
+  const [clients, setClients] = useState<Client[]>([]);
+  const [selectedClient, setSelectedClient] = useState<Client | null>(null);
+  const [modalType, setModalType] = useState<'historial' | 'editar' | null>(null);
+
+  // Calendar State
+  const today = new Date();
+  const [currentMonth, setCurrentMonth] = useState(today.getMonth());
+  const [currentYear, setCurrentYear] = useState(today.getFullYear());
+
+  useEffect(() => {
+    getClients().then(setClients);
+  }, []);
+
+  const getInitials = (name: string) => {
+    return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+  };
+
+  const isBirthdaySoon = (cumple: string | null) => {
+    if(!cumple) return false;
+    const bDate = new Date(cumple);
+    const [, bMonth] = cumple.split('-');
+    return (today.getMonth() + 1) === parseInt(bMonth, 10);
+  };
+
+  const openModal = (client: Client, type: 'historial' | 'editar') => {
+    setSelectedClient(client);
+    setModalType(type);
+  };
+
+  const closeModal = () => {
+    setSelectedClient(null);
+    setModalType(null);
+  };
+
+  const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+  const firstDayOfMonth = new Date(currentYear, currentMonth, 1).getDay();
+  
+  const monthNames = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+  function getBirthdaysForDay(day: number) {
+    return clients.filter(c => {
+      if(!c.cumpleanos) return false;
+      const [, bM, bD] = c.cumpleanos.split('-');
+      return parseInt(bM, 10) === currentMonth + 1 && parseInt(bD, 10) === day;
+    });
+  }
+
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+
+  return (
+    <div>
+      <div className={styles.header}>
+        <div>
+          <h1 className="title-main" style={{ marginBottom: "0.5rem", display: 'flex', alignItems: 'center', gap: '8px' }}>
+             <Users size={32} /> CRM & Calendario
+          </h1>
+          <p style={{ color: "var(--text-muted)" }}>Gestiona tu cartera de clientes, fidelidad y fechas clave</p>
+        </div>
+        <button className={styles.newBtn} onClick={() => alert("Función de guardar en DB temporalmente inactiva.\nSe activará al conectar Supabase.")}>
+          <Plus size={18} /> Nuevo Cliente
+        </button>
+      </div>
+
+      <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
+         <button onClick={() => setIsCalendarOpen(!isCalendarOpen)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: isCalendarOpen ? 'var(--primary)' : 'var(--surface)', color: isCalendarOpen ? 'white' : 'var(--text-main)', border: '2px solid', borderColor: isCalendarOpen ? 'var(--primary)' : 'var(--border-color)', padding: '0.6rem 1.2rem', borderRadius: '999px', fontWeight: 700, boxShadow: 'var(--shadow-sm)', transition: 'all 0.2s'}}>
+           {isCalendarOpen ? <><ChevronUp size={18} /> Ocultar Calendario</> : <><ChevronDown size={18} /> Desplegar Cumpleaños</>}
+         </button>
+      </div>
+
+      {isCalendarOpen && (
+      <div style={{ marginBottom: '3rem', background: 'var(--surface)', padding: '1.5rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-sm)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <CalendarDays size={24} color="var(--primary)" /> Calendario de Cumpleaños
+          </h2>
+          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+             <button style={{ padding: '0.25rem 0.5rem', background: 'var(--background)', borderRadius: 'var(--radius-md)' }} onClick={() => setCurrentMonth(prev => prev === 0 ? 11 : prev - 1)}><ChevronLeft size={16} /></button>
+             <span style={{ fontWeight: 700, minWidth: '120px', textAlign: 'center' }}>{monthNames[currentMonth]} {currentYear}</span>
+             <button style={{ padding: '0.25rem 0.5rem', background: 'var(--background)', borderRadius: 'var(--radius-md)' }} onClick={() => setCurrentMonth(prev => prev === 11 ? 0 : prev + 1)}><ChevronRight size={16} /></button>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '0.5rem', textAlign: 'center', fontWeight: 'bold', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+          <div>Dom</div><div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div>
+        </div>
+        
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '0.5rem', minHeight: '300px' }}>
+          {Array.from({ length: firstDayOfMonth }).map((_, i) => (
+            <div key={`empty-${i}`} style={{ background: 'var(--background)', opacity: 0.3, borderRadius: 'var(--radius-md)' }}></div>
+          ))}
+          {Array.from({ length: daysInMonth }).map((_, i) => {
+            const day = i + 1;
+            const bdays = getBirthdaysForDay(day);
+            const isToday = currentMonth === today.getMonth() && currentYear === today.getFullYear() && day === today.getDate();
+
+            return (
+              <div key={`day-${day}`} style={{ 
+                background: isToday ? 'var(--primary)' : (bdays.length > 0 ? '#fef08a' : 'var(--background)'), 
+                color: isToday ? 'white' : (bdays.length > 0 ? '#854d0e' : 'var(--text-main)'),
+                padding: '0.5rem', 
+                borderRadius: 'var(--radius-md)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.25rem',
+                minHeight: '80px'
+              }}>
+                <span style={{ fontWeight: 700, alignSelf: 'flex-end', fontSize: '0.875rem' }}>{day}</span>
+                {bdays.map(c => (
+                   <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.65rem', background: 'rgba(255,255,255,0.5)', padding: '0.15rem 0.25rem', borderRadius: '4px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}} title={c.nombre}>
+                     <Gift size={12} /> {c.nombre}
+                   </div>
+                ))}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+      )}
+
+      <div className={styles.grid}>
+        {clients.map((client) => (
+          <div key={client.id} className={styles.card}>
+            <div className={styles.cardHeader}>
+              <div className={styles.avatar}>
+                {getInitials(client.nombre)}
+              </div>
+              <div className={styles.info}>
+                <h3 style={{ display: 'flex', alignItems: 'center', gap: '6px'}}>{client.nombre} {isBirthdaySoon(client.cumpleanos) && <Cake size={16} color="var(--primary)" />}</h3>
+                <p>{client.telefono}</p>
+                {client.cumpleanos && (
+                   <p style={{ fontSize: '0.75rem', marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '4px'}}>
+                     <CalendarDays size={12} /> {client.cumpleanos}
+                   </p>
+                )}
+              </div>
+            </div>
+
+            <div className={styles.stats}>
+              <div className={styles.statItem}>
+                <span className={styles.statLabel}>Total Gastado</span>
+                <span className={`${styles.statValue} ${styles.highlight}`}>
+                  ${client.total_compras.toFixed(2)}
+                </span>
+              </div>
+              <div className={styles.statItem}>
+                <span className={styles.statLabel}>Última Compra</span>
+                <span className={styles.statValue} style={{ fontSize: "0.875rem" }}>
+                  {client.ultima_compra ? new Date(client.ultima_compra).toLocaleDateString() : 'N/A'}
+                </span>
+              </div>
+            </div>
+
+            <div className={styles.actions}>
+              <button className={styles.actionBtn} onClick={() => openModal(client, 'historial')}>
+                 <History size={14} style={{ marginRight: '4px' }}/> Historial
+              </button>
+              <button className={styles.actionBtn} onClick={() => openModal(client, 'editar')}>
+                 <Edit2 size={14} style={{ marginRight: '4px' }}/> Editar
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {modalType && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100}}>
+           <div style={{ background: 'var(--surface)', padding: '2rem', borderRadius: 'var(--radius-lg)', width: '90%', maxWidth: '500px', boxShadow: 'var(--shadow-lg)'}}>
+              <h2 style={{ marginBottom: '1.5rem', fontWeight: 800 }}>
+                {modalType === 'historial' ? `Historial de ${selectedClient?.nombre}` : `Editar Cliente`}
+              </h2>
+              
+              {modalType === 'historial' && (
+                 <div>
+                    <p style={{ color: 'var(--text-muted)' }}>Módulo en construcción (Fase de Datos Mock).</p>
+                    <p>Las últimas interacciones, abonos a plazos y compras recurrentes se mostrarán aquí cuando conectemos con Supabase.</p>
+                 </div>
+              )}
+
+              {modalType === 'editar' && (
+                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem'}}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <label style={{ fontSize: '0.875rem', fontWeight: 600}}>Nombre</label>
+                      <input type="text" defaultValue={selectedClient?.nombre} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)'}}/>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <label style={{ fontSize: '0.875rem', fontWeight: 600}}>Teléfono</label>
+                      <input type="text" defaultValue={selectedClient?.telefono} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)'}}/>
+                    </div>
+                    <p style={{ fontSize: '0.875rem', color: 'var(--primary)'}}>La mutación de datos reales se habilitará en la integración backend.</p>
+                 </div>
+              )}
+
+              <div style={{ marginTop: '2rem', display: 'flex', justifyContent: 'flex-end'}}>
+                 <button onClick={closeModal} style={{ background: 'var(--primary)', color: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', fontWeight: 600}}>Cerrar</button>
+              </div>
+           </div>
+        </div>
+      )}
+    </div>
+  );
+}
