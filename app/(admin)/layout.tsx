@@ -20,7 +20,7 @@ export default function AdminLayout({
     <div className={styles.container}>
       <aside className={styles.sidebar}>
         <div className={styles.logo}>
-          Irma Store
+          IRKESA
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600, marginTop: '0.25rem' }}>
              Zapatos & Ropa
           </div>

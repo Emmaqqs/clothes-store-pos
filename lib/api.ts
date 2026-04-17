@@ -11,6 +11,7 @@ export interface Product {
   precio: number;
   tallas: SizeStock[];
   imagen_url: string;
+  imagenes: string[];
   categoria?: string;
   subcategoria?: string;
   created_at: string;
@@ -64,7 +65,8 @@ export const getProducts = async (): Promise<Product[]> => {
     nombre: p.nombre,
     precio: p.precio,
     tallas: p.product_sizes || [],
-    imagen_url: p.imagen_url,
+    imagen_url: p.imagenes && p.imagenes.length > 0 ? p.imagenes[0] : p.imagen_url || '',
+    imagenes: p.imagenes || (p.imagen_url ? [p.imagen_url] : []),
     categoria: p.categoria_texto,
     subcategoria: p.subcategoria,
     created_at: p.created_at
@@ -77,6 +79,23 @@ export const getClients = async (): Promise<Client[]> => {
     console.error('Error fetching clients:', error);
     return [];
   }
+  return data;
+};
+
+export const createClient = async (clientData: Omit<Client, 'id' | 'total_compras' | 'ultima_compra'>): Promise<Client> => {
+  const { data, error } = await supabase.from('clients').insert({
+    nombre: clientData.nombre,
+    telefono: clientData.telefono,
+    cumpleanos: clientData.cumpleanos,
+    total_compras: 0
+  }).select().single();
+  if (error) throw new Error(error.message);
+  return data;
+};
+
+export const updateClient = async (id: string, updates: Partial<Client>): Promise<Client> => {
+  const { data, error } = await supabase.from('clients').update(updates).eq('id', id).select().single();
+  if (error) throw new Error(error.message);
   return data;
 };
 
@@ -155,11 +174,28 @@ export const createSale = async (saleData: { cliente_id: string | null, items: {
   return saleRes;
 };
 
+export const updateSaleSaldo = async (id: string, abono: number): Promise<Sale> => {
+  const { data: currentSale } = await supabase.from('sales').select('saldo_pendiente').eq('id', id).single();
+  if(!currentSale) throw new Error("Venta no encontrada");
+  
+  const nuevoSaldo = currentSale.saldo_pendiente - abono;
+  if(nuevoSaldo < 0) throw new Error("El abono excede el saldo pendiente");
+  
+  const { data, error } = await supabase.from('sales')
+    .update({ saldo_pendiente: nuevoSaldo })
+    .eq('id', id)
+    .select().single();
+    
+  if(error) throw new Error(error.message);
+  return data;
+};
+
 export const createProduct = async (product: Omit<Product, 'id' | 'created_at'>): Promise<Product> => {
   const { data: pData, error: pError } = await supabase.from('products').insert({
     nombre: product.nombre,
     precio: product.precio,
-    imagen_url: product.imagen_url,
+    imagen_url: product.imagenes && product.imagenes.length > 0 ? product.imagenes[0] : product.imagen_url || '',
+    imagenes: product.imagenes || (product.imagen_url ? [product.imagen_url] : []),
     categoria_texto: product.categoria,
     subcategoria: product.subcategoria
   }).select().single();
@@ -178,4 +214,24 @@ export const createProduct = async (product: Omit<Product, 'id' | 'created_at'>)
   pData.tallas = product.tallas || [];
   pData.categoria = pData.categoria_texto;
   return pData;
+};
+
+export const deleteProduct = async (id: string): Promise<void> => {
+  const { error } = await supabase.from('products').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+};
+
+export const updateProduct = async (id: string, product: Partial<Omit<Product, 'id' | 'created_at'>>): Promise<void> => {
+  const updateData: any = {};
+  if(product.nombre) updateData.nombre = product.nombre;
+  if(product.precio !== undefined) updateData.precio = product.precio;
+  if(product.imagenes) {
+     updateData.imagenes = product.imagenes;
+     updateData.imagen_url = product.imagenes.length > 0 ? product.imagenes[0] : '';
+  }
+  if(product.categoria) updateData.categoria_texto = product.categoria;
+  if(product.subcategoria !== undefined) updateData.subcategoria = product.subcategoria;
+
+  const { error } = await supabase.from('products').update(updateData).eq('id', id);
+  if(error) throw new Error(error.message);
 };

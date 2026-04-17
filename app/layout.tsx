@@ -5,7 +5,7 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Irma Store",
+  title: "IRKESA",
   description: "Tienda de Ropa y Calzado",
 };
 

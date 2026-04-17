@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import styles from "./page.module.css";
 import { getSales, getSaleDetails, getProducts, getClients, Sale, SaleDetail, Product, Client } from "../../../lib/api";
-import { Sun, Calendar, CalendarDays, Wallet, Trophy, Gem, BarChart3 } from "lucide-react";
+import { Sun, Calendar, CalendarDays, Wallet, Trophy, Gem, BarChart3, Search } from "lucide-react";
 
 export default function DashboardPage() {
   const [sales, setSales] = useState<Sale[]>([]);
@@ -13,6 +13,7 @@ export default function DashboardPage() {
 
   // Expandable breakdown state
   const [breakdownType, setBreakdownType] = useState<'hoy' | 'semana' | 'mes' | 'historico' | null>(null);
+  const [dashboardSearch, setDashboardSearch] = useState("");
 
   useEffect(() => {
     Promise.all([getSales(), getSaleDetails(), getProducts(), getClients()]).then(
@@ -115,10 +116,24 @@ export default function DashboardPage() {
 
       {breakdownType && (
          <div style={{ background: 'var(--surface)', margin: '1.5rem 0', padding: '1.5rem', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-lg)', border: '2px solid var(--primary)' }}>
-            <h3 style={{ marginBottom: '1rem', color: 'var(--text-main)', display: 'flex', justifyContent: 'space-between' }}>
-               Desglose: {breakdownType.toUpperCase()}
-               <button onClick={() => setBreakdownType(null)} style={{ color: 'var(--primary)', fontWeight: 'bold' }}>✕ Cerrar</button>
-            </h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '1rem' }}>
+                <h3 style={{ color: 'var(--text-main)', margin: 0 }}>
+                  Desglose: {breakdownType.toUpperCase()}
+                </h3>
+                <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+                   <div style={{ position: 'relative' }}>
+                      <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                      <input 
+                         type="text" 
+                         placeholder="Buscar por fecha, cliente, pago..." 
+                         value={dashboardSearch}
+                         onChange={e => setDashboardSearch(e.target.value)}
+                         style={{ padding: '0.4rem 0.4rem 0.4rem 2rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '0.875rem' }}
+                      />
+                   </div>
+                   <button onClick={() => setBreakdownType(null)} style={{ background: 'var(--primary)', color: 'white', padding: '0.4rem 0.8rem', borderRadius: 'var(--radius-md)', fontWeight: 'bold' }}>✕ Cerrar</button>
+                </div>
+            </div>
             {getBreakdownList().length === 0 ? (
                <p style={{ color: 'var(--text-muted)' }}>No hay tickets en este periodo.</p>
             ) : (
@@ -134,7 +149,11 @@ export default function DashboardPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {getBreakdownList().map(sale => (
+                      {getBreakdownList().filter(s => {
+                         const q = dashboardSearch.toLowerCase();
+                         const typeStr = s.tipo_pago.toLowerCase();
+                         return getClientName(s.cliente_id).toLowerCase().includes(q) || new Date(s.fecha).toLocaleString().toLowerCase().includes(q) || s.id.toLowerCase().includes(q) || typeStr.includes(q);
+                      }).map(sale => (
                          <tr key={sale.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
                             <td style={{ padding: '0.75rem', fontWeight: 600 }}>#{sale.id}</td>
                             <td style={{ padding: '0.75rem' }}>{new Date(sale.fecha).toLocaleString()}</td>

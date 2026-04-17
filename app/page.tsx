@@ -5,6 +5,7 @@ import styles from "./page.module.css";
 import { getProducts, Product, SizeStock } from "../lib/api";
 import { ShoppingBag, ArrowRight, MessageCircle, X, Plus, Minus, ShoppingCart } from "lucide-react";
 import { useEffect, useState } from "react";
+import { SystemAlert } from "./components/SystemAlert";
 
 interface CartItem {
   producto: Product;
@@ -25,6 +26,7 @@ export default function LandingPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [sysAlert, setSysAlert] = useState("");
 
   useEffect(() => {
     getProducts().then(prods => {
@@ -53,7 +55,7 @@ export default function LandingPage() {
       const existing = prev.find(i => i.producto.id === selectedProduct.id && i.talla === tallaData.talla);
       if(existing) {
          if (existing.cantidad + 1 > tallaData.stock) {
-            alert('Stock máximo alcanzado.');
+            setSysAlert('Stock máximo alcanzado.');
             return prev;
          }
          return prev.map(i => i === existing ? {...i, cantidad: i.cantidad + 1} : i);
@@ -76,7 +78,7 @@ export default function LandingPage() {
       
       const tallaLimit = arr[idx].producto.tallas.find(t => t.talla === arr[idx].talla)?.stock || 0;
       if (newCant > tallaLimit) {
-         alert('No hay más stock de esta talla.');
+         setSysAlert('No hay más stock de esta talla.');
          return arr;
       }
       
@@ -88,7 +90,7 @@ export default function LandingPage() {
   const checkoutWhatsApp = () => {
     if(cart.length === 0) return;
     
-    let mensaje = `Hola Irma Store! 👋 Quisiera realizar el siguiente pedido:\n\n`;
+    let mensaje = `Hola IRKESA! 👋 Quisiera realizar el siguiente pedido:\n\n`;
     let total = 0;
     
     cart.forEach(item => {
@@ -119,7 +121,7 @@ export default function LandingPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
            <ShoppingBag size={28} color="var(--primary)" />
            <div style={{ fontSize: '1.5rem', fontWeight: 900, background: 'linear-gradient(135deg, var(--primary), var(--secondary))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-             Irma Store
+             IRKESA
            </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
@@ -331,10 +333,11 @@ export default function LandingPage() {
       )}
 
       <footer style={{ marginTop: 'auto', background: 'var(--surface)', borderTop: '1px solid var(--border-color)', padding: '2rem 5%', textAlign: 'center', color: 'var(--text-muted)' }}>
-         <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '1rem' }}>Irma Store</div>
+         <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '1rem' }}>IRKESA</div>
          <p style={{ fontSize: '0.875rem' }}>© 2026 Todos los derechos reservados.</p>
          <p style={{ fontSize: '0.875rem', marginTop: '0.5rem' }}>Powered by Next + Supabase</p>
       </footer>
+      <SystemAlert message={sysAlert} onClose={() => setSysAlert("")} />
     </div>
   );
 }

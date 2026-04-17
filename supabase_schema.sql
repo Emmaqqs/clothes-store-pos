@@ -1,4 +1,4 @@
--- Esquema de Base de Datos COMPLETÍSIMO para Irma Store (Supabase / PostgreSQL)
+-- Esquema de Base de Datos COMPLETÍSIMO para IRKESA (Supabase / PostgreSQL)
 -- Incluye tablas deducidas a partir de la revisión de todas las páginas (POS, Dashboard, CRM, Settings).
 
 -- 1. Tabla de Usuarios / Empleados (Para Supabase Auth)

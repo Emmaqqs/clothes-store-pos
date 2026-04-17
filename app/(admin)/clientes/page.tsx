@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import styles from "./page.module.css";
-import { getClients, getSales, getSaleDetails, getProducts, Client, Sale, SaleDetail, Product } from "../../../lib/api";
-import { Users, Plus, Cake, Gift, CalendarDays, Edit2, History, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from "lucide-react";
+import { getClients, getSales, getSaleDetails, getProducts, Client, Sale, SaleDetail, Product, createClient, updateClient } from "../../../lib/api";
+import { Users, Plus, Cake, Gift, CalendarDays, Edit2, History, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, X, Search } from "lucide-react";
+import { SystemAlert } from "../../../app/components/SystemAlert";
 
 export default function ClientesPage() {
   const [clients, setClients] = useState<Client[]>([]);
@@ -13,6 +14,12 @@ export default function ClientesPage() {
   const [clientSaleDetails, setClientSaleDetails] = useState<SaleDetail[]>([]);
   const [productsCache, setProductsCache] = useState<Product[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [sysAlert, setSysAlert] = useState("");
+  const [isNewClientModalOpen, setIsNewClientModalOpen] = useState(false);
+  const [newClientForm, setNewClientForm] = useState({ nombre: '', telefono: '', cumpleanos: '' });
+  const [editClientForm, setEditClientForm] = useState({ id: '', nombre: '', telefono: '' });
+  const [historySearch, setHistorySearch] = useState("");
+
 
   // Calendar State
   const today = new Date();
@@ -37,7 +44,11 @@ export default function ClientesPage() {
   const openModal = async (client: Client, type: 'historial' | 'editar') => {
     setSelectedClient(client);
     setModalType(type);
+    if (type === 'editar') {
+       setEditClientForm({ id: client.id, nombre: client.nombre, telefono: client.telefono || '' });
+    }
     if (type === 'historial') {
+       setHistorySearch("");
        setIsLoadingHistory(true);
        try {
          const [allSales, allDetails, allProducts] = await Promise.all([getSales(), getSaleDetails(), getProducts()]);
@@ -58,6 +69,33 @@ export default function ClientesPage() {
   const closeModal = () => {
     setSelectedClient(null);
     setModalType(null);
+  };
+
+  const handleSaveNewClient = async (e: React.FormEvent) => {
+     e.preventDefault();
+     if(!newClientForm.nombre) return;
+     try {
+       await createClient({ nombre: newClientForm.nombre, telefono: newClientForm.telefono, cumpleanos: newClientForm.cumpleanos || undefined });
+       setSysAlert("Cliente registrado exitosamente.");
+       setIsNewClientModalOpen(false);
+       setNewClientForm({ nombre: '', telefono: '', cumpleanos: '' });
+       getClients().then(setClients);
+     } catch(err: any) {
+       setSysAlert("Error al registrar cliente: " + err.message);
+     }
+  };
+
+  const handleUpdateClient = async (e: React.FormEvent) => {
+     e.preventDefault();
+     if(!editClientForm.nombre) return;
+     try {
+       await updateClient(editClientForm.id, { nombre: editClientForm.nombre, telefono: editClientForm.telefono });
+       setSysAlert("Cliente actualizado exitosamente.");
+       closeModal();
+       getClients().then(setClients);
+     } catch(err: any) {
+       setSysAlert("Error al actualizar cliente: " + err.message);
+     }
   };
 
   const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
@@ -84,7 +122,7 @@ export default function ClientesPage() {
           </h1>
           <p style={{ color: "var(--text-muted)" }}>Gestiona tu cartera de clientes, fidelidad y fechas clave</p>
         </div>
-        <button className={styles.newBtn} onClick={() => alert("Función en progreso.")}>
+        <button className={styles.newBtn} onClick={() => setIsNewClientModalOpen(true)}>
           <Plus size={18} /> Nuevo Cliente
         </button>
       </div>
@@ -123,8 +161,9 @@ export default function ClientesPage() {
 
             return (
               <div key={`day-${day}`} style={{ 
-                background: isToday ? 'var(--primary)' : (bdays.length > 0 ? '#fef08a' : 'var(--background)'), 
-                color: isToday ? 'white' : (bdays.length > 0 ? '#854d0e' : 'var(--text-main)'),
+                background: isToday ? 'var(--primary)' : (bdays.length > 0 ? 'rgba(255, 77, 109, 0.15)' : 'var(--background)'), 
+                color: isToday ? 'white' : (bdays.length > 0 ? 'var(--primary)' : 'var(--text-main)'),
+                border: bdays.length > 0 && !isToday ? '1px solid var(--primary)' : 'none',
                 padding: '0.5rem', 
                 borderRadius: 'var(--radius-md)',
                 display: 'flex',
@@ -134,7 +173,7 @@ export default function ClientesPage() {
               }}>
                 <span style={{ fontWeight: 700, alignSelf: 'flex-end', fontSize: '0.875rem' }}>{day}</span>
                 {bdays.map(c => (
-                   <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.65rem', background: 'rgba(255,255,255,0.5)', padding: '0.15rem 0.25rem', borderRadius: '4px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}} title={c.nombre}>
+                   <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.65rem', background: isToday ? 'rgba(0,0,0,0.2)' : 'var(--primary)', color: 'white', padding: '0.15rem 0.25rem', borderRadius: '4px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}} title={c.nombre}>
                      <Gift size={12} /> {c.nombre}
                    </div>
                 ))}
@@ -204,8 +243,24 @@ export default function ClientesPage() {
                     ) : clientSales.length === 0 ? (
                        <p style={{ color: 'var(--text-muted)' }}>No hay ventas registradas para este cliente aún.</p>
                     ) : (
-                       <div style={{ maxHeight: '350px', overflowY: 'auto', paddingRight: '0.5rem' }}>
-                          {clientSales.map(sale => {
+                       <>
+                         <div style={{ marginBottom: '1rem', position: 'relative' }}>
+                            <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                            <input 
+                              type="text" 
+                              placeholder="Buscar por fecha, tipo o Ticket..." 
+                              value={historySearch} 
+                              onChange={e => setHistorySearch(e.target.value)} 
+                              style={{ width: '100%', padding: '0.6rem 0.6rem 0.6rem 2.2rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '0.875rem' }}
+                            />
+                         </div>
+                         <div style={{ maxHeight: '350px', overflowY: 'auto', paddingRight: '0.5rem' }}>
+                          {clientSales.filter(sale => {
+                             const shortId = sale.id.split('-').pop()?.substring(7).toUpperCase() || "XXXX";
+                             const dateStr = new Date(sale.fecha).toLocaleDateString().toLowerCase();
+                             const searchLower = historySearch.toLowerCase();
+                             return shortId.toLowerCase().includes(searchLower) || dateStr.includes(searchLower) || sale.tipo_pago.toLowerCase().includes(searchLower);
+                          }).map(sale => {
                              const details = clientSaleDetails.filter(d => d.venta_id === sale.id);
                              const shortId = sale.id.split('-').pop()?.substring(7).toUpperCase() || "XXXX";
                              return (
@@ -240,30 +295,65 @@ export default function ClientesPage() {
                              );
                           })}
                        </div>
+                       </>
                     )}
                  </div>
               )}
 
               {modalType === 'editar' && (
-                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem'}}>
+                 <form onSubmit={handleUpdateClient} style={{ display: 'flex', flexDirection: 'column', gap: '1rem'}}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                       <label style={{ fontSize: '0.875rem', fontWeight: 600}}>Nombre</label>
-                      <input type="text" defaultValue={selectedClient?.nombre} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)'}}/>
+                      <input required type="text" value={editClientForm.nombre} onChange={e => setEditClientForm({...editClientForm, nombre: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)'}}/>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                       <label style={{ fontSize: '0.875rem', fontWeight: 600}}>Teléfono</label>
-                      <input type="text" defaultValue={selectedClient?.telefono} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)'}}/>
+                      <input type="text" value={editClientForm.telefono} onChange={e => setEditClientForm({...editClientForm, telefono: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)'}}/>
                     </div>
-                    <p style={{ fontSize: '0.875rem', color: 'var(--primary)'}}>Actualización en progreso.</p>
-                 </div>
+                    <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end', gap: '1rem'}}>
+                       <button type="button" onClick={closeModal} style={{ background: 'var(--background)', color: 'var(--text-main)', padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', fontWeight: 600}}>Cancelar</button>
+                       <button type="submit" style={{ background: 'var(--primary)', color: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', fontWeight: 600}}>Guardar Cambios</button>
+                    </div>
+                 </form>
               )}
 
-              <div style={{ marginTop: '2rem', display: 'flex', justifyContent: 'flex-end'}}>
-                 <button onClick={closeModal} style={{ background: 'var(--primary)', color: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', fontWeight: 600}}>Cerrar</button>
-              </div>
+              {modalType === 'historial' && (
+                <div style={{ marginTop: '2rem', display: 'flex', justifyContent: 'flex-end'}}>
+                   <button onClick={closeModal} style={{ background: 'var(--primary)', color: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', fontWeight: 600}}>Cerrar</button>
+                </div>
+              )}
            </div>
         </div>
       )}
+
+      {isNewClientModalOpen && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100}}>
+           <div style={{ background: 'var(--surface)', padding: '2rem', borderRadius: 'var(--radius-lg)', width: '90%', maxWidth: '500px', boxShadow: 'var(--shadow-lg)', position: 'relative'}}>
+              <button onClick={() => setIsNewClientModalOpen(false)} style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><X size={20} /></button>
+              <h2 style={{ marginBottom: '1.5rem', fontWeight: 800 }}>Nuevo Cliente</h2>
+              <form onSubmit={handleSaveNewClient} style={{ display: 'flex', flexDirection: 'column', gap: '1rem'}}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <label style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-main)' }}>Nombre de Cliente</label>
+                  <input required autoFocus type="text" value={newClientForm.nombre} onChange={e => setNewClientForm({...newClientForm, nombre: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '1rem'}}/>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <label style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-main)' }}>Teléfono</label>
+                  <input type="text" placeholder="(Opcional)" value={newClientForm.telefono} onChange={e => setNewClientForm({...newClientForm, telefono: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '1rem'}}/>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <label style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-main)' }}>Cumpleaños</label>
+                  <input type="date" value={newClientForm.cumpleanos} onChange={e => setNewClientForm({...newClientForm, cumpleanos: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '1rem'}}/>
+                </div>
+                <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end', gap: '1rem'}}>
+                   <button type="button" onClick={() => setIsNewClientModalOpen(false)} style={{ background: 'var(--background)', color: 'var(--text-main)', padding: '0.8rem 1.5rem', borderRadius: 'var(--radius-md)', fontWeight: 600}}>Cancelar</button>
+                   <button type="submit" style={{ background: 'var(--primary)', color: 'white', padding: '0.8rem 1.5rem', borderRadius: 'var(--radius-md)', fontWeight: 800}}>Registrar</button>
+                </div>
+              </form>
+           </div>
+        </div>
+      )}
+
+      <SystemAlert message={sysAlert} onClose={() => setSysAlert("")} />
     </div>
   );
 }

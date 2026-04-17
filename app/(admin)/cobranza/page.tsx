@@ -2,12 +2,18 @@
 
 import { useState, useEffect } from "react";
 import styles from "./page.module.css";
-import { getSales, getClients, Sale, Client } from "../../../lib/api";
-import { CreditCard, Search, DollarSign } from "lucide-react";
+import { getSales, getClients, Sale, Client, updateSaleSaldo } from "../../../lib/api";
+import { CreditCard, Search, DollarSign, X } from "lucide-react";
+import { SystemAlert } from "../../../app/components/SystemAlert";
 
 export default function CobranzaPage() {
   const [sales, setSales] = useState<Sale[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
+  const [sysAlert, setSysAlert] = useState("");
+  const [isAbonoModalOpen, setIsAbonoModalOpen] = useState(false);
+  const [selectedSaleId, setSelectedSaleId] = useState("");
+  const [abonoAmount, setAbonoAmount] = useState("");
+  const [cobranzaSearch, setCobranzaSearch] = useState("");
 
   useEffect(() => {
     Promise.all([getSales(), getClients()]).then(([s, c]) => {
@@ -24,7 +30,22 @@ export default function CobranzaPage() {
   const currentTotalPending = sales.reduce((acc, sale) => acc + sale.saldo_pendiente, 0);
 
   const handleAbono = (saleId: string) => {
-     alert(`⚠️ Registrar Abono para el Ticket #${saleId}\nEsta ventana mostrará un campo para restar el ingreso del saldo pendiente al conectar Supabase.`);
+     setSelectedSaleId(saleId);
+     setAbonoAmount("");
+     setIsAbonoModalOpen(true);
+  };
+
+  const handleSaveAbono = async (e: React.FormEvent) => {
+     e.preventDefault();
+     if (!abonoAmount || isNaN(Number(abonoAmount))) return;
+     try {
+       await updateSaleSaldo(selectedSaleId, Number(abonoAmount));
+       setSysAlert("Abono registrado exitosamente.");
+       setIsAbonoModalOpen(false);
+       getSales().then(s => setSales(s.filter(sale => sale.tipo_pago === 'plazos' && sale.saldo_pendiente > 0)));
+     } catch (err: any) {
+       setSysAlert("Error al registrar abono: " + err.message);
+     }
   };
 
   return (
@@ -35,6 +56,16 @@ export default function CobranzaPage() {
             <CreditCard size={32} /> Cuentas por Cobrar
           </h1>
           <p style={{ color: "var(--text-muted)" }}>Control y seguimiento de artículos apartados o a plazos</p>
+        </div>
+        <div style={{ position: 'relative', width: '100%', maxWidth: '300px' }}>
+            <Search size={18} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+            <input 
+                type="text" 
+                placeholder="Buscar cliente o nota..." 
+                value={cobranzaSearch}
+                onChange={(e) => setCobranzaSearch(e.target.value)}
+                style={{ width: '100%', padding: '0.85rem 1rem 0.85rem 2.8rem', borderRadius: '999px', border: '1px solid var(--border-color)', background: 'var(--surface)', color: 'var(--text-main)', fontWeight: 600, fontSize: '0.875rem' }}
+            />
         </div>
       </div>
 
@@ -67,7 +98,11 @@ export default function CobranzaPage() {
                 </tr>
               </thead>
               <tbody>
-                {sales.map(s => (
+                {sales.filter(s => {
+                   const cName = getClientName(s.cliente_id).toLowerCase();
+                   const query = cobranzaSearch.toLowerCase();
+                   return cName.includes(query) || s.id.toLowerCase().includes(query);
+                }).map(s => (
                    <tr key={s.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
                       <td style={{ padding: '1rem', fontWeight: 600 }}>#{s.id}</td>
                       <td style={{ padding: '1rem' }}>{new Date(s.fecha).toLocaleDateString()}</td>
@@ -86,6 +121,27 @@ export default function CobranzaPage() {
            </table>
          </div>
       )}
+
+      {isAbonoModalOpen && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100}}>
+           <div style={{ background: 'var(--surface)', padding: '2rem', borderRadius: 'var(--radius-lg)', width: '90%', maxWidth: '400px', boxShadow: 'var(--shadow-lg)', position: 'relative'}}>
+              <button onClick={() => setIsAbonoModalOpen(false)} style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><X size={20} /></button>
+              <h2 style={{ marginBottom: '1.5rem', fontWeight: 800 }}>Registrar Abono</h2>
+              <form onSubmit={handleSaveAbono} style={{ display: 'flex', flexDirection: 'column', gap: '1rem'}}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <label style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-main)' }}>Cantidad a abonar ($)</label>
+                  <input required autoFocus type="number" step="0.01" value={abonoAmount} onChange={e => setAbonoAmount(e.target.value)} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '1rem'}}/>
+                </div>
+                <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end', gap: '1rem'}}>
+                   <button type="button" onClick={() => setIsAbonoModalOpen(false)} style={{ background: 'var(--background)', color: 'var(--text-main)', padding: '0.8rem 1.5rem', borderRadius: 'var(--radius-md)', fontWeight: 600}}>Cancelar</button>
+                   <button type="submit" style={{ background: 'var(--primary)', color: 'white', padding: '0.8rem 1.5rem', borderRadius: 'var(--radius-md)', fontWeight: 800}}>Confirmar Pago</button>
+                </div>
+              </form>
+           </div>
+        </div>
+      )}
+
+      <SystemAlert message={sysAlert} onClose={() => setSysAlert("")} />
     </div>
   );
 }

@@ -14,6 +14,8 @@ export default function POSPage() {
   const [cart, setCart] = useState<{producto: Product, talla: string, cantidad: number}[]>([]);
   
   const [selectedClient, setSelectedClient] = useState<string>('public');
+  const [clientSearchQuery, setClientSearchQuery] = useState("");
+  const [isClientDropdownOpen, setIsClientDropdownOpen] = useState(false);
   const [paymentType, setPaymentType] = useState<'contado' | 'plazos'>('contado');
   const [initialPaymentStr, setInitialPaymentStr] = useState<string>('');
 
@@ -98,6 +100,8 @@ export default function POSPage() {
       showAlert("Venta Registrada", "La venta se guardó correctamente en la base de datos conectada a Supabase. El recibo se ha emitido y el stock se descontó.");
       setCart([]);
       setInitialPaymentStr('');
+      setSelectedClient('public');
+      setClientSearchQuery('');
       getProducts().then(setProducts); 
     } catch(err) {
       showAlert("Error del Sistema", "Ocurrió un problema guardando la venta en Supabase. Revisa tu conexión a internet.");
@@ -197,16 +201,41 @@ export default function POSPage() {
 
         <div className={styles.checkoutBox}>
           {/* Client Select */}
-          <div style={{ marginBottom: "1.25rem" }}>
+          <div style={{ marginBottom: "1.25rem", position: 'relative' }}>
             <label style={{ display: "block", fontSize: "0.875rem", marginBottom: "0.5rem", fontWeight: 700 }}>Cliente Asignado</label>
-            <select 
-              value={selectedClient} 
-              onChange={e => setSelectedClient(e.target.value)}
+            <input 
+              type="text" 
+              placeholder="Escribe para buscar cliente..." 
+              value={clientSearchQuery} 
+              onChange={e => {
+                  setClientSearchQuery(e.target.value);
+                  setIsClientDropdownOpen(true);
+                  if(!e.target.value) {
+                     setSelectedClient('public');
+                  } else {
+                     // Find if there's an exact match early
+                     const match = clients.find(c => c.nombre.toLowerCase() === e.target.value.toLowerCase());
+                     if(match) setSelectedClient(match.id);
+                     else setSelectedClient('public');
+                  }
+              }}
+              onFocus={() => setIsClientDropdownOpen(true)}
+              onBlur={() => setTimeout(() => setIsClientDropdownOpen(false), 200)}
               className={styles.select}
-            >
-              <option value="public">Público General</option>
-              {clients.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-            </select>
+              style={{ width: '100%', marginBottom: 0, padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '0.875rem' }}
+            />
+            {isClientDropdownOpen && (
+               <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--surface)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', zIndex: 10, maxHeight: '200px', overflowY: 'auto', boxShadow: 'var(--shadow-md)', marginTop: '4px' }}>
+                   <div style={{ padding: '0.75rem', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', background: selectedClient === 'public' && !clientSearchQuery ? '#3f3f46' : 'transparent', color: 'var(--text-main)', fontWeight: 600, fontSize: '0.875rem' }} onMouseDown={() => { setSelectedClient('public'); setClientSearchQuery("Público General"); setIsClientDropdownOpen(false); }}>
+                      Público General
+                   </div>
+                   {clients.filter(c => c.nombre.toLowerCase().includes(clientSearchQuery.toLowerCase()) && clientSearchQuery !== "Público General").map(c => (
+                      <div key={c.id} style={{ padding: '0.75rem', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', background: selectedClient === c.id ? 'var(--primary)' : 'transparent', color: selectedClient === c.id ? 'white' : 'var(--text-main)', fontSize: '0.875rem' }} onMouseDown={() => { setSelectedClient(c.id); setClientSearchQuery(c.nombre); setIsClientDropdownOpen(false); }}>
+                         {c.nombre}
+                      </div>
+                   ))}
+               </div>
+            )}
           </div>
 
           <div style={{ marginBottom: "1.25rem" }}>
