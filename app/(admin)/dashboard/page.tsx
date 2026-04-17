@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import styles from "./page.module.css";
-import { getSales, getSaleDetails, getProducts, getClients, Sale, SaleDetail, Product, Client } from "../../../lib/mockData";
+import { getSales, getSaleDetails, getProducts, getClients, Sale, SaleDetail, Product, Client } from "../../../lib/api";
 import { Sun, Calendar, CalendarDays, Wallet, Trophy, Gem, BarChart3 } from "lucide-react";
 
 export default function DashboardPage() {

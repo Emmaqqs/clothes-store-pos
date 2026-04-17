@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import styles from "./page.module.css";
-import { getProducts, Product } from "../../../lib/mockData";
+import { getProducts, Product } from "../../../lib/api";
 import { Package, Edit2, Trash2, Plus } from "lucide-react";
 
 export default function ProductsPage() {
@@ -23,7 +23,7 @@ export default function ProductsPage() {
   }, []);
 
   const handleAction = (action: string) => {
-    alert(`⚠️ Acción: ${action}\nLa edición y eliminación profunda se activarán al conectar con Supabase.`);
+    alert(`⚠️ Acción: ${action}\nEn desarrollo.`);
   };
 
   const getGlobalStock = (product: Product) => {
@@ -48,8 +48,8 @@ export default function ProductsPage() {
         tallas: parsedTallas.length > 0 ? parsedTallas : [{ talla: "Unitalla", stock: 10 }]
      };
 
-     // Note: we need to import createProduct from mockData
-     const { createProduct } = await import('../../../lib/mockData');
+     // Note: we need to import createProduct from api
+     const { createProduct } = await import('../../../lib/api');
      await createProduct(fakeProduct);
      
      alert('Producto creado en memoria con subcategoría.');

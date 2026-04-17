@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import styles from "./page.module.css";
-import { getSales, getClients, Sale, Client } from "../../../lib/mockData";
+import { getSales, getClients, Sale, Client } from "../../../lib/api";
 import { CreditCard, Search, DollarSign } from "lucide-react";
 
 export default function CobranzaPage() {

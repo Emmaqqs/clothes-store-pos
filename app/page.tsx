@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import styles from "./page.module.css";
-import { getProducts, Product, SizeStock } from "../lib/mockData";
+import { getProducts, Product, SizeStock } from "../lib/api";
 import { ShoppingBag, ArrowRight, MessageCircle, X, Plus, Minus, ShoppingCart } from "lucide-react";
 import { useEffect, useState } from "react";
 

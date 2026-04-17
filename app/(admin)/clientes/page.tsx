@@ -2,13 +2,17 @@
 
 import { useState, useEffect } from "react";
 import styles from "./page.module.css";
-import { getClients, Client } from "../../../lib/mockData";
+import { getClients, getSales, getSaleDetails, getProducts, Client, Sale, SaleDetail, Product } from "../../../lib/api";
 import { Users, Plus, Cake, Gift, CalendarDays, Edit2, History, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from "lucide-react";
 
 export default function ClientesPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [modalType, setModalType] = useState<'historial' | 'editar' | null>(null);
+  const [clientSales, setClientSales] = useState<Sale[]>([]);
+  const [clientSaleDetails, setClientSaleDetails] = useState<SaleDetail[]>([]);
+  const [productsCache, setProductsCache] = useState<Product[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
 
   // Calendar State
   const today = new Date();
@@ -23,16 +27,32 @@ export default function ClientesPage() {
     return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
   };
 
-  const isBirthdaySoon = (cumple: string | null) => {
+  const isBirthdaySoon = (cumple: string | null | undefined) => {
     if(!cumple) return false;
     const bDate = new Date(cumple);
     const [, bMonth] = cumple.split('-');
     return (today.getMonth() + 1) === parseInt(bMonth, 10);
   };
 
-  const openModal = (client: Client, type: 'historial' | 'editar') => {
+  const openModal = async (client: Client, type: 'historial' | 'editar') => {
     setSelectedClient(client);
     setModalType(type);
+    if (type === 'historial') {
+       setIsLoadingHistory(true);
+       try {
+         const [allSales, allDetails, allProducts] = await Promise.all([getSales(), getSaleDetails(), getProducts()]);
+         const filteredSales = allSales.filter(s => s.cliente_id === client.id).sort((a,b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+         setClientSales(filteredSales);
+         
+         const saleIds = filteredSales.map(s => s.id);
+         setClientSaleDetails(allDetails.filter(d => saleIds.includes(d.venta_id)));
+         setProductsCache(allProducts);
+       } catch (err) {
+         console.error(err);
+       } finally {
+         setIsLoadingHistory(false);
+       }
+    }
   };
 
   const closeModal = () => {
@@ -64,7 +84,7 @@ export default function ClientesPage() {
           </h1>
           <p style={{ color: "var(--text-muted)" }}>Gestiona tu cartera de clientes, fidelidad y fechas clave</p>
         </div>
-        <button className={styles.newBtn} onClick={() => alert("Función de guardar en DB temporalmente inactiva.\nSe activará al conectar Supabase.")}>
+        <button className={styles.newBtn} onClick={() => alert("Función en progreso.")}>
           <Plus size={18} /> Nuevo Cliente
         </button>
       </div>
@@ -179,8 +199,48 @@ export default function ClientesPage() {
               
               {modalType === 'historial' && (
                  <div>
-                    <p style={{ color: 'var(--text-muted)' }}>Módulo en construcción (Fase de Datos Mock).</p>
-                    <p>Las últimas interacciones, abonos a plazos y compras recurrentes se mostrarán aquí cuando conectemos con Supabase.</p>
+                    {isLoadingHistory ? (
+                       <p style={{ color: 'var(--text-muted)' }}>Cargando historial...</p>
+                    ) : clientSales.length === 0 ? (
+                       <p style={{ color: 'var(--text-muted)' }}>No hay ventas registradas para este cliente aún.</p>
+                    ) : (
+                       <div style={{ maxHeight: '350px', overflowY: 'auto', paddingRight: '0.5rem' }}>
+                          {clientSales.map(sale => {
+                             const details = clientSaleDetails.filter(d => d.venta_id === sale.id);
+                             const shortId = sale.id.split('-').pop()?.substring(7).toUpperCase() || "XXXX";
+                             return (
+                             <div key={sale.id} style={{ display: 'flex', flexDirection: 'column', borderBottom: '1px solid var(--border-color)', padding: '1.25rem 0' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+                                   <div>
+                                      <div style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                         Nota #{shortId}
+                                      </div>
+                                      <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>{new Date(sale.fecha).toLocaleDateString()} - {sale.tipo_pago.toUpperCase()}</div>
+                                   </div>
+                                   <div style={{ textAlign: 'right' }}>
+                                      <div style={{ fontWeight: 900, color: 'var(--primary)', fontSize: '1.1rem' }}>${sale.total.toFixed(2)}</div>
+                                      {sale.saldo_pendiente > 0 && <div style={{ color: '#854d0e', fontSize: '0.8rem', fontWeight: 700 }}>Pendiente: ${sale.saldo_pendiente.toFixed(2)}</div>}
+                                   </div>
+                                </div>
+                                
+                                <div style={{ background: 'var(--background)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.85rem' }}>
+                                   <div style={{ fontWeight: 800, marginBottom: '0.5rem', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Artículos comprados:</div>
+                                   {details.length === 0 ? <div style={{ color: 'var(--text-muted)' }}>Sin detalles disponibles.</div> : null}
+                                   {details.map(d => {
+                                      const prod = productsCache.find(p => p.id === d.producto_id);
+                                      return (
+                                        <div key={d.id} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', alignItems: 'center' }}>
+                                          <span style={{ fontWeight: 600 }}>{d.cantidad}x <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>{prod?.nombre || 'Desconocido'}</span> (Talla: {d.talla_seleccionada})</span>
+                                          <span style={{ fontWeight: 700 }}>${d.subtotal.toFixed(2)}</span>
+                                        </div>
+                                      );
+                                   })}
+                                </div>
+                             </div>
+                             );
+                          })}
+                       </div>
+                    )}
                  </div>
               )}
 
@@ -194,7 +254,7 @@ export default function ClientesPage() {
                       <label style={{ fontSize: '0.875rem', fontWeight: 600}}>Teléfono</label>
                       <input type="text" defaultValue={selectedClient?.telefono} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)'}}/>
                     </div>
-                    <p style={{ fontSize: '0.875rem', color: 'var(--primary)'}}>La mutación de datos reales se habilitará en la integración backend.</p>
+                    <p style={{ fontSize: '0.875rem', color: 'var(--primary)'}}>Actualización en progreso.</p>
                  </div>
               )}
 

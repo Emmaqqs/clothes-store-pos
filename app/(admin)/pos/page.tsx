@@ -2,19 +2,23 @@
 
 import { useState, useEffect } from "react";
 import styles from "./page.module.css";
-import { getProducts, getClients, createSale, Product, Client } from "../../../lib/mockData";
-import { ShoppingCart } from "lucide-react";
+import { getProducts, getClients, createSale, Product, Client, SizeStock } from "../../../lib/api";
+import { ShoppingCart, Search, X } from "lucide-react";
 
 export default function POSPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
 
-  // Cart with specific sizes
+  const [searchQuery, setSearchQuery] = useState("");
+
   const [cart, setCart] = useState<{producto: Product, talla: string, cantidad: number}[]>([]);
   
   const [selectedClient, setSelectedClient] = useState<string>('public');
   const [paymentType, setPaymentType] = useState<'contado' | 'plazos'>('contado');
   const [initialPaymentStr, setInitialPaymentStr] = useState<string>('');
+
+  const [sizeModalProduct, setSizeModalProduct] = useState<Product | null>(null);
+  const [modalMsg, setModalMsg] = useState<{title: string, message: string} | null>(null);
 
   useEffect(() => {
     getProducts().then(setProducts);
@@ -29,27 +33,32 @@ export default function POSPage() {
      return product.tallas.reduce((acc, t) => acc + t.stock, 0);
   };
 
-  const agregarAlCarrito = (product: Product) => {
-    // Si queremos hacerlo muy avanzado, requeriría un popup seleccionando la talla
-    // Para simplificar la demo, elegiremos la primer talla disponible
-    const tallaDisponible = product.tallas.find(t => t.stock > 0);
+  const showAlert = (title: string, message: string) => {
+      setModalMsg({ title, message });
+  };
 
-    if(!tallaDisponible) {
-       alert("No hay stock en ninguna talla.");
+  const openSizeModal = (product: Product) => {
+      setSizeModalProduct(product);
+  };
+
+  const agregarAlCarrito = (product: Product, tallaData: SizeStock) => {
+    if(tallaData.stock <= 0) {
+       showAlert("Agotado", "Esta talla no tiene stock disponible.");
        return;
     }
 
     setCart(prev => {
-      const exists = prev.find(i => i.producto.id === product.id && i.talla === tallaDisponible.talla);
+      const exists = prev.find(i => i.producto.id === product.id && i.talla === tallaData.talla);
       if (exists) {
-        if(exists.cantidad + 1 > tallaDisponible.stock) {
-           alert("Alcanzaste el máximo stock para esta talla.");
+        if(exists.cantidad + 1 > tallaData.stock) {
+           showAlert("Límite Alcanzado", "Alcanzaste el máximo stock para esta talla específica.");
            return prev;
         }
         return prev.map(i => i === exists ? { ...i, cantidad: i.cantidad + 1 } : i);
       }
-      return [...prev, { producto: product, talla: tallaDisponible.talla, cantidad: 1 }];
+      return [...prev, { producto: product, talla: tallaData.talla, cantidad: 1 }];
     });
+    setSizeModalProduct(null);
   };
 
   const modificarCantidad = (index: number, diff: number) => {
@@ -62,7 +71,7 @@ export default function POSPage() {
         arr.splice(index, 1);
       } else {
         if (selectedTallaData && newCant > selectedTallaData.stock) {
-           alert("No hay más stock de esta talla.");
+           showAlert("Stock Máximo", "No hay más stock de esta talla en inventario.");
            return prev;
         }
         arr[index].cantidad = newCant;
@@ -72,11 +81,11 @@ export default function POSPage() {
   };
 
   const procesarVenta = async () => {
-    if (cart.length === 0) return alert("El carrito está vacío.");
+    if (cart.length === 0) return showAlert("Carrito vacío", "Debes agregar al menos un producto para procesar la venta.");
     
     if (paymentType === 'plazos') {
-       if(selectedClient === 'public') return alert("Requiere registrar cliente para abonos a plazos.");
-       if(initialPayment <= 0 || initialPayment >= total) return alert("El pago inicial debe ser mayor a 0 y menor al total.");
+       if(selectedClient === 'public') return showAlert("Cliente requerido", "Se requiere seleccionar un cliente registrado para gestionar cobros a plazos o crédito.");
+       if(initialPayment <= 0 || initialPayment >= total) return showAlert("Anticipo inválido", "En pagos a plazos, el anticipo inicial debe ser mayor a $0 y menor al total del ticket.");
     }
 
     try {
@@ -86,68 +95,100 @@ export default function POSPage() {
         tipo_pago: paymentType,
         pago_inicial: initialPayment
       });
-      alert('✅ Venta registrada con éxito.');
+      showAlert("Venta Registrada", "La venta se guardó correctamente en la base de datos conectada a Supabase. El recibo se ha emitido y el stock se descontó.");
       setCart([]);
       setInitialPaymentStr('');
-      getProducts().then(setProducts); // refrescar stock global
+      getProducts().then(setProducts); 
     } catch(err) {
-      alert("Error registrando.");
+      showAlert("Error del Sistema", "Ocurrió un problema guardando la venta en Supabase. Revisa tu conexión a internet.");
     }
   };
+
+  const filteredProducts = products.filter(p => 
+      p.nombre.toLowerCase().includes(searchQuery.toLowerCase()) || 
+      (p.categoria && p.categoria.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (p.subcategoria && p.subcategoria.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
 
   return (
     <div className={styles.container}>
       {/* Products Section */}
       <div className={styles.productsSection}>
-        <h1 className="title-main" style={{ marginBottom: "1rem", display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <ShoppingCart size={32} /> Punto de Venta
-        </h1>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: "1.5rem" }}>
+            <h1 className="title-main" style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
+              <ShoppingCart size={32} color="var(--primary)" /> Punto de Venta
+            </h1>
+            <div style={{ position: 'relative', width: '100%', maxWidth: '350px' }}>
+                <Search size={18} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                <input 
+                    type="text" 
+                    placeholder="Buscar producto o categoría..." 
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    style={{ width: '100%', padding: '0.85rem 1rem 0.85rem 2.8rem', borderRadius: '999px', border: '1px solid var(--border-color)', background: 'var(--surface)', outline: 'none', color: 'var(--text-main)', fontWeight: 600, fontSize: '0.875rem' }}
+                />
+            </div>
+        </div>
         
         <div className={styles.grid}>
-          {products.map((p) => {
+          {filteredProducts.map((p) => {
              const stockGeneral = getGlobalStock(p);
              const outOfStock = stockGeneral <= 0;
              return (
-            <div key={p.id} className={`${styles.card} ${outOfStock ? styles.outOfStock : ''}`} onClick={() => !outOfStock && agregarAlCarrito(p)}>
+            <div key={p.id} className={`${styles.card} ${outOfStock ? styles.outOfStock : ''}`} onClick={() => !outOfStock && openSizeModal(p)}>
               <div className={styles.imageContainer}>
                  <img src={p.imagen_url} alt={p.nombre} className={styles.image} />
               </div>
               <div className={styles.content}>
-                <div style={{ display: 'flex', justifyContent: 'space-between'}}>
-                  <span style={{ fontSize: "0.875rem", fontWeight: "bold" }}>{p.nombre}</span>
-                  <span style={{ color: "var(--primary)", fontWeight: "bold" }}>${p.precio.toFixed(2)}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start'}}>
+                  <span style={{ fontSize: "0.875rem", fontWeight: 800, lineHeight: 1.2 }}>{p.nombre}</span>
+                  <span style={{ color: "var(--primary)", fontWeight: 900 }}>${p.precio.toFixed(2)}</span>
                 </div>
                 {outOfStock ? (
-                   <div style={{ color: '#ef4444', fontSize: '0.75rem', fontWeight: 600, marginTop: '4px' }}>Agotado</div>
+                   <div style={{ color: '#ef4444', fontSize: '0.75rem', fontWeight: 600, marginTop: '8px' }}>🚫 Agotado</div>
                 ) : (
-                   <div style={{ color: "var(--text-muted)", fontSize: "0.75rem", marginTop: '4px' }}>
-                     Stock: {stockGeneral} | Tallas Disp: {p.tallas.filter(t=>t.stock > 0).map(t=>t.talla).join(', ')}
+                   <div style={{ color: "var(--text-muted)", fontSize: "0.75rem", marginTop: '8px', fontWeight: 600 }}>
+                     Stock: {stockGeneral} <br/> 
+                     <span style={{ color: 'var(--text-main)' }}>Tallas: {p.tallas.filter(t=>t.stock > 0).map(t=>t.talla).join(', ')}</span>
                    </div>
                 )}
               </div>
             </div>
           )})}
+          
+          {filteredProducts.length === 0 && (
+              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)', gridColumn: '1 / -1', background: 'var(--surface)', borderRadius: 'var(--radius-lg)' }}>
+                  <Search size={32} opacity={0.2} style={{ margin: '0 auto 1rem' }} />
+                  <p style={{ fontWeight: 600 }}>No se encontraron productos para "{searchQuery}".</p>
+              </div>
+          )}
         </div>
       </div>
 
       {/* Cart & Checkout Section */}
       <div className={styles.cartSection}>
-        <h2 style={{ marginBottom: "1.5rem" }}>Ticket Actual</h2>
+        <h2 style={{ marginBottom: "1.5rem", fontWeight: 800 }}>Ticket Actual</h2>
         
         <div className={styles.cartList}>
           {cart.length === 0 ? (
-            <p style={{ color: "var(--text-muted)", textAlign: "center", marginTop: "2rem" }}>Aún no hay productos.</p>
+            <div style={{ color: "var(--text-muted)", textAlign: "center", marginTop: "3rem", display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                <ShoppingCart size={48} opacity={0.1} style={{ marginBottom: '1rem' }} />
+                <p>Tu carrito está vacío.</p>
+                <p style={{ fontSize: '0.75rem', marginTop: '0.5rem' }}>Selecciona productos del catálogo.</p>
+            </div>
           ) : (
             cart.map((item, idx) => (
               <div key={idx} className={styles.cartItem}>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: "bold", fontSize: "0.875rem" }}>{item.producto.nombre}</div>
-                  <div style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>Talla: {item.talla} | ${(item.producto.precio * item.cantidad).toFixed(2)}</div>
+                  <div style={{ fontWeight: 800, fontSize: "0.875rem" }}>{item.producto.nombre}</div>
+                  <div style={{ color: "var(--text-muted)", fontSize: "0.75rem", marginTop: '4px' }}>
+                    Talla: <strong style={{ color: 'var(--text-main)'}}>{item.talla}</strong> | ${(item.producto.precio * item.cantidad).toFixed(2)}
+                  </div>
                 </div>
                 <div className={styles.qtyControls}>
-                  <button onClick={() => modificarCantidad(idx, -1)}>-</button>
-                  <span>{item.cantidad}</span>
-                  <button onClick={() => modificarCantidad(idx, 1)}>+</button>
+                  <button onClick={() => modificarCantidad(idx, -1)} style={{ cursor: 'pointer' }}>-</button>
+                  <span style={{ fontWeight: 700 }}>{item.cantidad}</span>
+                  <button onClick={() => modificarCantidad(idx, 1)} style={{ cursor: 'pointer' }}>+</button>
                 </div>
               </div>
             ))
@@ -156,8 +197,8 @@ export default function POSPage() {
 
         <div className={styles.checkoutBox}>
           {/* Client Select */}
-          <div style={{ marginBottom: "1rem" }}>
-            <label style={{ display: "block", fontSize: "0.875rem", marginBottom: "0.5rem", fontWeight: "600" }}>Cliente Asignado</label>
+          <div style={{ marginBottom: "1.25rem" }}>
+            <label style={{ display: "block", fontSize: "0.875rem", marginBottom: "0.5rem", fontWeight: 700 }}>Cliente Asignado</label>
             <select 
               value={selectedClient} 
               onChange={e => setSelectedClient(e.target.value)}
@@ -168,59 +209,120 @@ export default function POSPage() {
             </select>
           </div>
 
-          <div style={{ marginBottom: "1rem" }}>
-            <label style={{ display: "block", fontSize: "0.875rem", marginBottom: "0.5rem", fontWeight: "600" }}>Tipo Venta</label>
+          <div style={{ marginBottom: "1.25rem" }}>
+            <label style={{ display: "block", fontSize: "0.875rem", marginBottom: "0.5rem", fontWeight: 700 }}>Método de Pago</label>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem'}}>
                <button 
                   onClick={() => setPaymentType('contado')}
-                  style={{ background: paymentType === 'contado' ? 'var(--primary)' : 'var(--background)', color: paymentType === 'contado' ? 'white' : 'var(--text-muted)', border: '1px solid var(--border-color)', padding: '0.5rem', borderRadius: 'var(--radius-md)', fontWeight: 600 }}
-               >Contado</button>
+                  style={{ background: paymentType === 'contado' ? 'var(--primary)' : 'var(--background)', color: paymentType === 'contado' ? 'white' : 'var(--text-muted)', border: '1px solid var(--border-color)', padding: '0.65rem', borderRadius: 'var(--radius-md)', fontWeight: 700, transition: 'all 0.2s', cursor: 'pointer' }}
+               >De Contado</button>
                <button 
                   onClick={() => setPaymentType('plazos')}
-                  style={{ background: paymentType === 'plazos' ? '#fef08a' : 'var(--background)', color: paymentType === 'plazos' ? '#854d0e' : 'var(--text-muted)', border: '1px solid var(--border-color)', padding: '0.5rem', borderRadius: 'var(--radius-md)', fontWeight: 600 }}
-               >A Plazos</button>
+                  style={{ background: paymentType === 'plazos' ? '#fef08a' : 'var(--background)', color: paymentType === 'plazos' ? '#854d0e' : 'var(--text-muted)', border: '1px solid var(--border-color)', padding: '0.65rem', borderRadius: 'var(--radius-md)', fontWeight: 700, transition: 'all 0.2s', cursor: 'pointer' }}
+               >A Plazos / Crédito</button>
             </div>
           </div>
 
           {paymentType === 'plazos' && (
-             <div style={{ marginBottom: "1rem" }}>
-                <label style={{ display: "block", fontSize: "0.875rem", marginBottom: "0.5rem", fontWeight: "600" }}>Anticipo (Pago Inicial)</label>
-                <input 
-                  type="number" 
-                  value={initialPaymentStr} 
-                  onChange={e => setInitialPaymentStr(e.target.value)} 
-                  className={styles.select}
-                  placeholder="Ej: 50"
-                  min="1"
-                />
+             <div style={{ marginBottom: "1.25rem" }}>
+                <label style={{ display: "block", fontSize: "0.875rem", marginBottom: "0.5rem", fontWeight: 700 }}>Anticipo (Pago Inicial Hoy)</label>
+                <div style={{ position: 'relative' }}>
+                    <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontWeight: 800, color: '#854d0e' }}>$</span>
+                    <input 
+                    type="number" 
+                    value={initialPaymentStr} 
+                    onChange={e => setInitialPaymentStr(e.target.value)} 
+                    className={styles.select}
+                    placeholder="0.00"
+                    min="1"
+                    style={{ paddingLeft: '28px', background: '#fefmce', borderColor: '#fef08a', color: '#854d0e', fontWeight: 800 }}
+                    />
+                </div>
              </div>
           )}
 
           {/* Totals */}
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
-            <span>Subtotal</span>
-            <span>${total.toFixed(2)}</span>
-          </div>
-          
-          {paymentType === 'plazos' && (
-             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem", color: '#854d0e', fontWeight: 600 }}>
-               <span>Saldo Pendiente (Crédito)</span>
-               <span>${(total - initialPayment).toFixed(2)}</span>
-             </div>
-          )}
+          <div style={{ background: 'var(--background)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border-color)' }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.75rem", fontWeight: 600 }}>
+                <span style={{ color: 'var(--text-muted)' }}>Monto Subtotal</span>
+                <span>${total.toFixed(2)}</span>
+              </div>
+              
+              {paymentType === 'plazos' && (
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.75rem", color: '#854d0e', fontWeight: 700 }}>
+                  <span>Saldo Pendiente Futuro</span>
+                  <span>${(total - initialPayment).toFixed(2)}</span>
+                </div>
+              )}
 
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "1.5rem", fontWeight: "900", fontSize: "1.25rem", color: "var(--primary)" }}>
-            <span>A Cobrar Hoy</span>
-            <span>${initialPayment.toFixed(2)}</span>
+              <div style={{ display: "flex", justifyContent: "space-between", margin: "1rem 0 0.5rem 0", fontWeight: 900, fontSize: "1.25rem", color: paymentType === 'plazos' ? '#166534' : 'var(--primary)', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
+                <span>A Cobrar Hoy</span>
+                <span>${initialPayment.toFixed(2)}</span>
+              </div>
           </div>
 
-          <button className={styles.btnSubmit} onClick={procesarVenta}>
-            Cobrar ${initialPayment.toFixed(2)}
+          <button className={styles.btnSubmit} onClick={procesarVenta} style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}>
+             Cobrar ${initialPayment.toFixed(2)} <ShoppingCart size={20} />
           </button>
-
-          <p style={{ fontSize: '0.75rem', textAlign: 'center', marginTop: '1rem', color: 'var(--text-muted)' }}>Ticket generado y deducción estricta de stock por tallas automática.</p>
         </div>
       </div>
+
+      {/* --- MODALS --- */}
+
+      {/* 1. Modal para seleccionar Talla */}
+      {sizeModalProduct && (
+         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(5px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
+            <div style={{ background: 'var(--surface)', padding: '2.5rem', borderRadius: 'var(--radius-lg)', width: '90%', maxWidth: '420px', position: 'relative', boxShadow: 'var(--shadow-xl)' }}>
+               <button onClick={() => setSizeModalProduct(null)} style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: 'var(--background)', borderRadius: '50%', width: '32px', height: '32px', border: 'none', cursor: 'pointer', color: 'var(--text-text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={18} /></button>
+               
+               <h2 style={{ fontSize: '1.5rem', fontWeight: 900, marginBottom: '0.5rem', color: 'var(--text-main)' }}>Confirmar Talla</h2>
+               <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1.5rem', background: 'var(--background)', padding: '0.75rem', borderRadius: 'var(--radius-md)' }}>
+                   <img src={sizeModalProduct.imagen_url} alt="Producto" style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: '8px' }} />
+                   <div>
+                       <p style={{ fontWeight: 800, fontSize: '0.875rem' }}>{sizeModalProduct.nombre}</p>
+                       <p style={{ color: 'var(--primary)', fontWeight: 900 }}>${sizeModalProduct.precio.toFixed(2)}</p>
+                   </div>
+               </div>
+               
+               <p style={{ color: 'var(--text-muted)', marginBottom: '1rem', fontSize: '0.875rem', fontWeight: 600 }}>Tallas disponibles en inventario:</p>
+               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
+                  {sizeModalProduct.tallas.map(t => (
+                     <button 
+                       key={t.talla} 
+                       onClick={() => agregarAlCarrito(sizeModalProduct, t)}
+                       disabled={t.stock <= 0}
+                       style={{ padding: '0.85rem 0.5rem', borderRadius: 'var(--radius-md)', border: '2px solid', borderColor: t.stock > 0 ? 'var(--primary)' : 'var(--border-color)', background: t.stock > 0 ? 'var(--surface)' : 'var(--background)', cursor: t.stock > 0 ? 'pointer' : 'not-allowed', color: t.stock > 0 ? 'var(--text-main)' : 'var(--text-muted)', fontWeight: 800, transition: 'all 0.2s', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}
+                     >
+                       <span style={{ fontSize: '1.1rem' }}>{t.talla}</span>
+                       <span style={{ fontSize: '0.7rem', fontWeight: 700, color: t.stock > 0 ? 'var(--primary)' : 'var(--text-muted)', background: t.stock > 0 ? 'rgba(76, 5, 25, 0.1)' : 'transparent', padding: '2px 6px', borderRadius: '999px' }}>
+                           {t.stock} unds
+                       </span>
+                     </button>
+                  ))}
+               </div>
+            </div>
+         </div>
+      )}
+
+      {/* 2. Modal Genérico de Alertas / Mensajes */}
+      {modalMsg && (
+         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(5px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110 }}>
+            <div style={{ background: 'var(--surface)', padding: '2.5rem', borderRadius: 'var(--radius-lg)', width: '90%', maxWidth: '380px', boxShadow: 'var(--shadow-xl)', textAlign: 'center' }}>
+               
+               <div style={{ width: '60px', height: '60px', background: modalMsg.title.includes('Error') || modalMsg.title.includes('inválido') ? '#fee2e2' : 'var(--background)', color: modalMsg.title.includes('Error') ? '#ef4444' : 'var(--primary)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
+                  <ShoppingCart size={28} />
+               </div>
+
+               <h2 style={{ fontSize: '1.35rem', fontWeight: 900, marginBottom: '1rem', color: 'var(--text-main)' }}>{modalMsg.title}</h2>
+               <p style={{ color: 'var(--text-muted)', marginBottom: '2rem', lineHeight: 1.6, fontSize: '0.95rem' }}>{modalMsg.message}</p>
+               
+               <button onClick={() => setModalMsg(null)} style={{ width: '100%', background: 'var(--primary)', color: 'white', padding: '0.85rem', borderRadius: 'var(--radius-md)', fontWeight: 800, fontSize: '1rem', cursor: 'pointer', transition: 'all 0.2s' }}>
+                   Entendido
+               </button>
+            </div>
+         </div>
+      )}
+
     </div>
   );
 }
