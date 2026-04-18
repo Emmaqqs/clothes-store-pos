@@ -6,6 +6,7 @@ import { getProducts, Product, deleteProduct, updateProduct } from "../../../lib
 import { Package, Edit2, Trash2, Plus, X } from "lucide-react";
 import { CldUploadWidget } from "next-cloudinary";
 import { SystemAlert } from "../../../app/components/SystemAlert";
+import { CustomSelect } from "../../../app/components/CustomSelect";
 
 export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -24,14 +25,23 @@ export default function ProductsPage() {
      subcategoria: string;
      imagenes: string[];
      tallasList: string;
+     tallasStock: Record<string, string>;
   }>({
      nombre: '',
      precio: '',
      categoria: '',
      subcategoria: '',
      imagenes: [],
-     tallasList: ''
+     tallasList: '',
+     tallasStock: {}
   });
+
+  // Derived: parse tallas, detect duplicates
+  const allParsedNames = formData.tallasList.split(',').map(s => s.trim()).filter(Boolean);
+  const seen = new Set<string>();
+  const duplicateTallas = new Set<string>();
+  allParsedNames.forEach(t => { if (seen.has(t)) duplicateTallas.add(t); else seen.add(t); });
+  const parsedTallaNames = Array.from(seen); // unique only
 
   useEffect(() => {
     getProducts().then(setProducts);
@@ -39,13 +49,16 @@ export default function ProductsPage() {
 
   const handleEditClick = (product: Product) => {
     setEditingProductId(product.id);
+    const stockMap: Record<string, string> = {};
+    product.tallas.forEach(t => { stockMap[t.talla] = String(t.stock); });
     setFormData({
       nombre: product.nombre,
       precio: product.precio.toString(),
       categoria: product.categoria || '',
       subcategoria: product.subcategoria || '',
       imagenes: product.imagenes || (product.imagen_url ? [product.imagen_url] : []),
-      tallasList: product.tallas.map(t => t.talla).join(", ")
+      tallasList: product.tallas.map(t => t.talla).join(", "),
+      tallasStock: stockMap
     });
     setIsModalOpen(true);
   };
@@ -74,9 +87,11 @@ export default function ProductsPage() {
      e.preventDefault();
      if(!formData.nombre || !formData.precio) return;
      
-     // Parse comma or space separated sizes, giving each an arbitrary mock stock of 10
-     const parsedTallas = formData.tallasList.split(',').map(s => s.trim()).filter(Boolean).map(t => ({
-        talla: t, stock: 10
+     // Build tallas using per-talla stock values
+     const names = formData.tallasList.split(',').map(s => s.trim()).filter(Boolean);
+     const parsedTallas = names.map(t => ({
+        talla: t,
+        stock: parseInt(formData.tallasStock[t] ?? '10') || 10
      }));
 
      const fakeProduct = {
@@ -105,13 +120,13 @@ export default function ProductsPage() {
      
      setIsModalOpen(false);
      setEditingProductId(null);
-     setFormData({ nombre: '', precio: '', categoria: '', subcategoria: '', imagenes: [], tallasList: '' });
+     setFormData({ nombre: '', precio: '', categoria: '', subcategoria: '', imagenes: [], tallasList: '', tallasStock: {} });
      getProducts().then(setProducts); // refresh list
   };
 
   const openNewModal = () => {
      setEditingProductId(null);
-     setFormData({ nombre: '', precio: '', categoria: '', subcategoria: '', imagenes: [], tallasList: '' });
+     setFormData({ nombre: '', precio: '', categoria: '', subcategoria: '', imagenes: [], tallasList: '', tallasStock: {} });
      setIsModalOpen(true);
   };
 
@@ -225,10 +240,47 @@ export default function ProductsPage() {
                    </div>
                  </div>
 
-                 <div>
-                    <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-main)' }}>Tallas Disponibles (Separadas por coma)</label>
-                    <input type="text" placeholder="S, M, L / 26, 27, 28" value={formData.tallasList} onChange={e => setFormData({...formData, tallasList: e.target.value})} style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '1rem' }} />
-                 </div>
+                  <div>
+                     <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-main)' }}>Tallas y Stock Individual</label>
+                     <input
+                       type="text"
+                       placeholder="S, M, L / 26, 27, 28"
+                       value={formData.tallasList}
+                       onChange={e => {
+                         const raw = e.target.value;
+                         const names = raw.split(',').map(s => s.trim()).filter(Boolean);
+                         // Preserve existing stock values, default new ones to '10'
+                         const newStock = { ...formData.tallasStock };
+                         names.forEach(t => { if (!newStock[t]) newStock[t] = '10'; });
+                         setFormData({ ...formData, tallasList: raw, tallasStock: newStock });
+                       }}
+                       style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: `1px solid ${duplicateTallas.size > 0 ? '#f97316' : 'var(--border-color)'}`, background: 'var(--background)', color: 'var(--text-main)', fontSize: '1rem', transition: 'border-color 0.2s' }}
+                     />
+
+                     {duplicateTallas.size > 0 ? (
+                       <p style={{ fontSize: '0.72rem', color: '#f97316', marginTop: '0.3rem', fontWeight: 600 }}>
+                         ⚠️ Tallas duplicadas: {Array.from(duplicateTallas).join(', ')} — solo se guardará una vez cada una.
+                       </p>
+                     ) : (
+                       <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>Escribe las tallas separadas por coma. El stock por talla aparece abajo.</p>
+                     )}
+
+                     {parsedTallaNames.length > 0 && (
+                       <div style={{ marginTop: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                         {parsedTallaNames.map(talla => (
+                           <div key={talla} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.6rem 0.85rem', background: 'var(--background)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
+                             <span style={{ flex: 1, fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main)' }}>{talla}</span>
+                             <CustomSelect
+                               value={formData.tallasStock[talla] ?? '10'}
+                               onChange={v => setFormData(prev => ({ ...prev, tallasStock: { ...prev.tallasStock, [talla]: String(v) } }))}
+                               options={[1, 5, 10, 15, 20, 25, 30, 50, 100].map(n => ({ label: `${n} pzs`, value: String(n) }))}
+                               minWidth="110px"
+                             />
+                           </div>
+                         ))}
+                       </div>
+                     )}
+                  </div>
 
                  <div>
                     <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-main)' }}>Fotos del Producto</label>
@@ -280,7 +332,7 @@ export default function ProductsPage() {
               </div>
 
               <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem' }}>
-                 <button type="button" onClick={() => {setIsModalOpen(false); setEditingProductId(null);}} style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-md)', background: 'var(--background)', color: 'var(--text-main)', fontWeight: 600 }}>Cancelar</button>
+                 <button type="button" onClick={() => {setIsModalOpen(false); setEditingProductId(null); setFormData({ nombre: '', precio: '', categoria: '', subcategoria: '', imagenes: [], tallasList: '', tallasStock: {} });}} style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-md)', background: 'var(--background)', color: 'var(--text-main)', fontWeight: 600 }}>Cancelar</button>
                  <button type="submit" style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-md)', background: 'var(--primary)', color: 'white', fontWeight: 700 }}>{editingProductId ? "Actualizar" : "Guardar"} Producto</button>
               </div>
            </form>

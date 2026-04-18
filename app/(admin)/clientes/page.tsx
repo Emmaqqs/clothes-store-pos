@@ -5,6 +5,7 @@ import styles from "./page.module.css";
 import { getClients, getSales, getSaleDetails, getProducts, Client, Sale, SaleDetail, Product, createClient, updateClient } from "../../../lib/api";
 import { Users, Plus, Cake, Gift, CalendarDays, Edit2, History, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, X, Search } from "lucide-react";
 import { SystemAlert } from "../../../app/components/SystemAlert";
+import { shortId } from "../../../lib/utils";
 
 export default function ClientesPage() {
   const [clients, setClients] = useState<Client[]>([]);
@@ -256,19 +257,17 @@ export default function ClientesPage() {
                          </div>
                          <div style={{ maxHeight: '350px', overflowY: 'auto', paddingRight: '0.5rem' }}>
                           {clientSales.filter(sale => {
-                             const shortId = sale.id.split('-').pop()?.substring(7).toUpperCase() || "XXXX";
                              const dateStr = new Date(sale.fecha).toLocaleDateString().toLowerCase();
                              const searchLower = historySearch.toLowerCase();
-                             return shortId.toLowerCase().includes(searchLower) || dateStr.includes(searchLower) || sale.tipo_pago.toLowerCase().includes(searchLower);
+                             return shortId(sale.id).toLowerCase().includes(searchLower) || sale.id.toLowerCase().includes(searchLower) || dateStr.includes(searchLower) || sale.tipo_pago.toLowerCase().includes(searchLower);
                           }).map(sale => {
                              const details = clientSaleDetails.filter(d => d.venta_id === sale.id);
-                             const shortId = sale.id.split('-').pop()?.substring(7).toUpperCase() || "XXXX";
                              return (
                              <div key={sale.id} style={{ display: 'flex', flexDirection: 'column', borderBottom: '1px solid var(--border-color)', padding: '1.25rem 0' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
                                    <div>
                                       <div style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                         Nota #{shortId}
+                                         Ticket {shortId(sale.id)}
                                       </div>
                                       <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>{new Date(sale.fecha).toLocaleDateString()} - {sale.tipo_pago.toUpperCase()}</div>
                                    </div>

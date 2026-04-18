@@ -46,6 +46,14 @@ export interface Sale {
   saldo_pendiente: number;
 }
 
+export interface SalePayment {
+  id: string;
+  venta_id: string;
+  monto: number;
+  fecha: string;
+  metodo_pago: string;
+}
+
 export const getProducts = async (): Promise<Product[]> => {
   const { data, error } = await supabase.from('products').select(`
     *,
@@ -187,6 +195,28 @@ export const updateSaleSaldo = async (id: string, abono: number): Promise<Sale> 
     .select().single();
     
   if(error) throw new Error(error.message);
+
+  // Register payment movement in sale_payments
+  await supabase.from('sale_payments').insert({
+    venta_id: id,
+    monto: abono,
+    metodo_pago: 'efectivo'
+  });
+
+  return data;
+};
+
+export const getSalePaymentsByVentaIds = async (ventaIds: string[]): Promise<SalePayment[]> => {
+  if (ventaIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from('sale_payments')
+    .select('*')
+    .in('venta_id', ventaIds)
+    .order('fecha', { ascending: true });
+  if (error) {
+    console.error('Error fetching sale payments:', error);
+    return [];
+  }
   return data;
 };
 
