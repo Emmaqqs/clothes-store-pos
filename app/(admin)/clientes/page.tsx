@@ -6,6 +6,7 @@ import { getClients, getSales, getSaleDetails, getProducts, Client, Sale, SaleDe
 import { Users, Plus, Cake, Gift, CalendarDays, Edit2, History, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, X, Search } from "lucide-react";
 import { SystemAlert } from "../../../app/components/SystemAlert";
 import { shortId } from "../../../lib/utils";
+import { normalize } from "../../../lib/utils";
 
 export default function ClientesPage() {
   const [clients, setClients] = useState<Client[]>([]);
@@ -257,9 +258,9 @@ export default function ClientesPage() {
                          </div>
                          <div style={{ maxHeight: '350px', overflowY: 'auto', paddingRight: '0.5rem' }}>
                           {clientSales.filter(sale => {
-                             const dateStr = new Date(sale.fecha).toLocaleDateString().toLowerCase();
-                             const searchLower = historySearch.toLowerCase();
-                             return shortId(sale.id).toLowerCase().includes(searchLower) || sale.id.toLowerCase().includes(searchLower) || dateStr.includes(searchLower) || sale.tipo_pago.toLowerCase().includes(searchLower);
+                             const dateStr = new Date(sale.fecha).toLocaleDateString();
+                             const q = normalize(historySearch);
+                             return normalize(shortId(sale.id)).includes(q) || sale.id.toLowerCase().includes(q) || normalize(dateStr).includes(q) || normalize(sale.tipo_pago).includes(q);
                           }).map(sale => {
                              const details = clientSaleDetails.filter(d => d.venta_id === sale.id);
                              return (

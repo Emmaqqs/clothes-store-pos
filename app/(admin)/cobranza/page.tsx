@@ -6,6 +6,7 @@ import { getSales, getClients, Sale, Client, SalePayment, updateSaleSaldo, getSa
 import { CreditCard, Search, DollarSign, X, ChevronDown, ChevronUp, Receipt, History } from "lucide-react";
 import { SystemAlert } from "../../../app/components/SystemAlert";
 import { shortId } from "../../../lib/utils";
+import { normalize } from "../../../lib/utils";
 
 interface ClientDebt {
   clientId: string;
@@ -58,7 +59,7 @@ export default function CobranzaPage() {
   ).sort((a, b) => b.totalDeuda - a.totalDeuda);
 
   const filteredDebts = clientDebts.filter(cd =>
-    cd.clientName.toLowerCase().includes(cobranzaSearch.toLowerCase())
+    normalize(cd.clientName).includes(normalize(cobranzaSearch))
   );
 
   const currentTotalPending = sales.reduce((acc, sale) => acc + sale.saldo_pendiente, 0);

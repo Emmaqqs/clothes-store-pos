@@ -6,6 +6,7 @@ import { getSales, getSaleDetails, getProducts, getClients, Sale, SaleDetail, Pr
 import { Sun, Calendar, CalendarDays, Wallet, Trophy, Search, Users } from "lucide-react";
 import { CustomSelect } from "../../components/CustomSelect";
 import { shortId } from "../../../lib/utils";
+import { normalize } from "../../../lib/utils";
 
 export default function DashboardPage() {
   const [sales, setSales] = useState<Sale[]>([]);
@@ -160,9 +161,9 @@ export default function DashboardPage() {
                     </thead>
                     <tbody>
                       {getBreakdownList().filter(s => {
-                         const q = dashboardSearch.toLowerCase();
-                         const typeStr = s.tipo_pago.toLowerCase();
-                         return getClientName(s.cliente_id).toLowerCase().includes(q) || new Date(s.fecha).toLocaleString().toLowerCase().includes(q) || s.id.toLowerCase().includes(q) || typeStr.includes(q);
+                         const q = normalize(dashboardSearch);
+                         const typeStr = normalize(s.tipo_pago);
+                         return normalize(getClientName(s.cliente_id)).includes(q) || normalize(new Date(s.fecha).toLocaleString()).includes(q) || s.id.toLowerCase().includes(q) || typeStr.includes(q);
                       }).map(sale => (
                          <tr key={sale.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
                          <td style={{ padding: '0.75rem', fontWeight: 600 }}>{shortId(sale.id)}</td>

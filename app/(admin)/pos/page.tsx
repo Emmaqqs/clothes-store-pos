@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import styles from "./page.module.css";
 import { getProducts, getClients, createSale, Product, Client, SizeStock } from "../../../lib/api";
 import { ShoppingCart, Search, X } from "lucide-react";
+import { normalize } from "../../../lib/utils";
 
 export default function POSPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -108,11 +109,12 @@ export default function POSPage() {
     }
   };
 
-  const filteredProducts = products.filter(p => 
-      p.nombre.toLowerCase().includes(searchQuery.toLowerCase()) || 
-      (p.categoria && p.categoria.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (p.subcategoria && p.subcategoria.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
+  const filteredProducts = products.filter(p => {
+    const q = normalize(searchQuery);
+    return normalize(p.nombre).includes(q) ||
+      (p.categoria && normalize(p.categoria).includes(q)) ||
+      (p.subcategoria && normalize(p.subcategoria).includes(q));
+  });
 
   return (
     <div className={styles.container}>
@@ -214,7 +216,7 @@ export default function POSPage() {
                      setSelectedClient('public');
                   } else {
                      // Find if there's an exact match early
-                     const match = clients.find(c => c.nombre.toLowerCase() === e.target.value.toLowerCase());
+                     const match = clients.find(c => normalize(c.nombre) === normalize(e.target.value));
                      if(match) setSelectedClient(match.id);
                      else setSelectedClient('public');
                   }
@@ -229,7 +231,7 @@ export default function POSPage() {
                    <div style={{ padding: '0.75rem', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', background: selectedClient === 'public' && !clientSearchQuery ? '#3f3f46' : 'transparent', color: 'var(--text-main)', fontWeight: 600, fontSize: '0.875rem' }} onMouseDown={() => { setSelectedClient('public'); setClientSearchQuery("Público General"); setIsClientDropdownOpen(false); }}>
                       Público General
                    </div>
-                   {clients.filter(c => c.nombre.toLowerCase().includes(clientSearchQuery.toLowerCase()) && clientSearchQuery !== "Público General").map(c => (
+                   {clients.filter(c => normalize(c.nombre).includes(normalize(clientSearchQuery)) && clientSearchQuery !== "Público General").map(c => (
                       <div key={c.id} style={{ padding: '0.75rem', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', background: selectedClient === c.id ? 'var(--primary)' : 'transparent', color: selectedClient === c.id ? 'white' : 'var(--text-main)', fontSize: '0.875rem' }} onMouseDown={() => { setSelectedClient(c.id); setClientSearchQuery(c.nombre); setIsClientDropdownOpen(false); }}>
                          {c.nombre}
                       </div>

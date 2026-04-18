@@ -7,6 +7,7 @@ import { Package, Edit2, Trash2, Plus, X } from "lucide-react";
 import { CldUploadWidget } from "next-cloudinary";
 import { SystemAlert } from "../../../app/components/SystemAlert";
 import { CustomSelect } from "../../../app/components/CustomSelect";
+import { normalize } from "../../../lib/utils";
 
 export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -36,12 +37,24 @@ export default function ProductsPage() {
      tallasStock: {}
   });
 
-  // Derived: parse tallas, detect duplicates
+  // Derived: parse tallas, detect duplicates (case + accent insensitive)
   const allParsedNames = formData.tallasList.split(',').map(s => s.trim()).filter(Boolean);
-  const seen = new Set<string>();
+  const seenNorm = new Set<string>();
   const duplicateTallas = new Set<string>();
-  allParsedNames.forEach(t => { if (seen.has(t)) duplicateTallas.add(t); else seen.add(t); });
-  const parsedTallaNames = Array.from(seen); // unique only
+  const parsedTallaNames: string[] = [];
+  allParsedNames.forEach(t => {
+    const key = normalize(t);
+    if (seenNorm.has(key)) { duplicateTallas.add(t); }
+    else { seenNorm.add(key); parsedTallaNames.push(t); }
+  });
+
+  // Near-duplicate category/subcategory detection
+  const nearDupCategoria = formData.categoria
+    ? uniqueCategories.find(c => normalize(c as string) === normalize(formData.categoria) && c !== formData.categoria) as string | undefined
+    : undefined;
+  const nearDupSubcategoria = formData.subcategoria
+    ? uniqueSubcategories.find(c => normalize(c as string) === normalize(formData.subcategoria) && c !== formData.subcategoria) as string | undefined
+    : undefined;
 
   useEffect(() => {
     getProducts().then(setProducts);
@@ -94,11 +107,15 @@ export default function ProductsPage() {
         stock: parseInt(formData.tallasStock[t] ?? '10') || 10
      }));
 
+     // Auto-correct categoria/subcategoria to match existing casing
+     const canonicalCat = (uniqueCategories.find(c => normalize(c as string) === normalize(formData.categoria)) as string) || formData.categoria;
+     const canonicalSub = (uniqueSubcategories.find(c => normalize(c as string) === normalize(formData.subcategoria)) as string) || formData.subcategoria;
+
      const fakeProduct = {
         nombre: formData.nombre,
         precio: parseFloat(formData.precio) || 0,
-        categoria: formData.categoria || "General",
-        subcategoria: formData.subcategoria || "",
+        categoria: canonicalCat || "General",
+        subcategoria: canonicalSub || "",
         imagen_url: formData.imagenes.length > 0 ? formData.imagenes[0] : "https://images.unsplash.com/photo-0000000000-7eec264c27ff?w=400",
         imagenes: formData.imagenes,
         tallas: parsedTallas.length > 0 ? parsedTallas : [{ talla: "Unitalla", stock: 10 }]
@@ -221,23 +238,33 @@ export default function ProductsPage() {
                       <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-main)' }}>Precio ($)</label>
                       <input required type="number" step="0.01" placeholder="Ej: 299.99" value={formData.precio} onChange={e => setFormData({...formData, precio: e.target.value})} style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '1rem' }} />
                    </div>
-                   <div style={{ flex: 1 }}>
-                      <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-main)' }}>Categoría Libre</label>
-                      <input required list="categorias-list" type="text" placeholder="Ej: Calzado" value={formData.categoria} onChange={e => setFormData({...formData, categoria: e.target.value})} style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--primary)', background: 'var(--background)', color: 'var(--text-main)', fontWeight: 600, fontSize: '1rem' }} />
-                      <datalist id="categorias-list">
-                         {uniqueCategories.map(c => <option key={c as string} value={c as string} />)}
-                      </datalist>
-                   </div>
+                    <div style={{ flex: 1 }}>
+                       <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-main)' }}>Categoría Libre</label>
+                       <input required list="categorias-list" type="text" placeholder="Ej: Calzado" value={formData.categoria} onChange={e => setFormData({...formData, categoria: e.target.value})} style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: `1px solid ${nearDupCategoria ? '#f97316' : 'var(--primary)'}`, background: 'var(--background)', color: 'var(--text-main)', fontWeight: 600, fontSize: '1rem' }} />
+                       <datalist id="categorias-list">
+                          {uniqueCategories.map(c => <option key={c as string} value={c as string} />)}
+                       </datalist>
+                       {nearDupCategoria && (
+                         <p style={{ fontSize: '0.72rem', color: '#f97316', marginTop: '0.3rem', fontWeight: 600 }}>
+                           ⚠️ Ya existe "{nearDupCategoria}" — <button type="button" onClick={() => setFormData({...formData, categoria: nearDupCategoria})} style={{ background: 'none', border: 'none', color: '#f97316', fontWeight: 800, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>usar esta</button>
+                         </p>
+                       )}
+                    </div>
                  </div>
 
                  <div style={{ display: 'flex', gap: '1rem' }}>
-                   <div style={{ flex: 1 }}>
-                      <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-main)' }}>Subcategoría (Opcional)</label>
-                      <input list="subcategorias-list" type="text" placeholder="Ej: Sneakers" value={formData.subcategoria} onChange={e => setFormData({...formData, subcategoria: e.target.value})} style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontWeight: 600, fontSize: '1rem' }} />
-                      <datalist id="subcategorias-list">
-                         {uniqueSubcategories.map(c => <option key={c as string} value={c as string} />)}
-                      </datalist>
-                   </div>
+                    <div style={{ flex: 1 }}>
+                       <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-main)' }}>Subcategoría (Opcional)</label>
+                       <input list="subcategorias-list" type="text" placeholder="Ej: Sneakers" value={formData.subcategoria} onChange={e => setFormData({...formData, subcategoria: e.target.value})} style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: `1px solid ${nearDupSubcategoria ? '#f97316' : 'var(--border-color)'}`, background: 'var(--background)', color: 'var(--text-main)', fontWeight: 600, fontSize: '1rem' }} />
+                       <datalist id="subcategorias-list">
+                          {uniqueSubcategories.map(c => <option key={c as string} value={c as string} />)}
+                       </datalist>
+                       {nearDupSubcategoria && (
+                         <p style={{ fontSize: '0.72rem', color: '#f97316', marginTop: '0.3rem', fontWeight: 600 }}>
+                           ⚠️ Ya existe "{nearDupSubcategoria}" — <button type="button" onClick={() => setFormData({...formData, subcategoria: nearDupSubcategoria})} style={{ background: 'none', border: 'none', color: '#f97316', fontWeight: 800, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>usar esta</button>
+                         </p>
+                       )}
+                    </div>
                  </div>
 
                   <div>
