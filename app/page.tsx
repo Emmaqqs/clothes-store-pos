@@ -3,7 +3,7 @@
 import Link from "next/link";
 import styles from "./page.module.css";
 import { getProducts, Product, SizeStock } from "../lib/api";
-import { ShoppingBag, ArrowRight, MessageCircle, X, Plus, Minus, ShoppingCart } from "lucide-react";
+import { ShoppingBag, ArrowRight, MessageCircle, X, Plus, Minus, ShoppingCart, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SystemAlert } from "./components/SystemAlert";
 
@@ -26,6 +26,7 @@ export default function LandingPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [currentImgIdx, setCurrentImgIdx] = useState(0);
   const [sysAlert, setSysAlert] = useState("");
 
   useEffect(() => {
@@ -63,6 +64,7 @@ export default function LandingPage() {
       return [...prev, { producto: selectedProduct, talla: tallaData.talla, cantidad: 1 }];
     });
     setSelectedProduct(null);
+    setCurrentImgIdx(0);
     setIsCartOpen(true);
   };
 
@@ -147,11 +149,16 @@ export default function LandingPage() {
         }}>
         <h1 style={{ fontSize: '3.5rem', fontWeight: 900, marginBottom: '1rem', textShadow: '2px 2px 10px rgba(0,0,0,0.5)' }}>Tu estilo. Tu esencia.</h1>
         <p style={{ fontSize: "1.25rem", maxWidth: '700px', margin: '0 auto 2rem auto', opacity: 0.9, lineHeight: 1.6 }}>Descubre nuestra exclusiva colección de calzado que marca tendencia y ropa urbana para quienes quieren destacar todo el tiempo.</p>
-        <button style={{ background: 'white', color: 'var(--primary)', padding: '1rem 2rem', borderRadius: '999px', fontWeight: 800, fontSize: '1.1rem', cursor: 'pointer', transition: 'var(--transition)', display: 'inline-flex', alignItems: 'center', gap: '8px'}}>Explorar Novedades <ArrowRight size={20} /></button>
+        <button 
+          onClick={() => document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' })}
+          style={{ background: 'white', color: 'var(--primary)', padding: '1rem 2rem', borderRadius: '999px', fontWeight: 800, fontSize: '1.1rem', cursor: 'pointer', transition: 'var(--transition)', display: 'inline-flex', alignItems: 'center', gap: '8px'}}
+        >
+          Explorar Novedades <ArrowRight size={20} />
+        </button>
       </header>
 
       {/* Catalog Grid */}
-      <main style={{ padding: '0 5%', flex: 1 }}>
+      <main id="catalogo" style={{ padding: '0 5%', flex: 1 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '2rem' }}>
            <div>
               <h2 style={{ fontSize: '1.75rem', color: 'var(--text-main)' }}>Catálogo de Temporada</h2>
@@ -199,14 +206,14 @@ export default function LandingPage() {
            </div>
         </div>
 
-        <div className={styles.grid}>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6">
           {filteredProducts.map((product) => (
-            <div key={product.id} className={styles.card}>
+            <div key={product.id} className={styles.card} onClick={() => setSelectedProduct(product)} style={{ cursor: 'pointer' }}>
               <div className={styles.imageContainer}>
                 <img src={product.imagen_url} alt={product.nombre} className={styles.image} />
               </div>
               <div className={styles.content}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginBottom: '8px' }}>
                   <span className={styles.category}>{product.categoria} {product.subcategoria && `> ${product.subcategoria}`}</span>
                   <span className={styles.price}>${product.precio.toFixed(2)}</span>
                 </div>
@@ -231,7 +238,7 @@ export default function LandingPage() {
                 </div>
 
                 <div className={styles.footer} style={{ marginTop: 'auto' }}>
-                  <button onClick={() => setSelectedProduct(product)} style={{ width: '100%', background: 'var(--primary)', color: 'white', padding: '0.75rem', borderRadius: 'var(--radius-md)', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', cursor: 'pointer', transition: 'var(--transition)'}}>
+                  <button style={{ width: '100%', background: 'var(--primary)', color: 'white', padding: '0.75rem', borderRadius: 'var(--radius-md)', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', cursor: 'pointer', transition: 'var(--transition)'}}>
                     <ShoppingBag size={18} /> Añadir a mi Carrito
                   </button>
                 </div>
@@ -249,23 +256,68 @@ export default function LandingPage() {
 
       {/* Select Size Modal */}
       {selectedProduct && (
-         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyItems: 'center', zIndex: 100, justifyContent: 'center'}}>
-            <div style={{ background: 'var(--surface)', padding: '2rem', borderRadius: 'var(--radius-lg)', width: '90%', maxWidth: '400px', position: 'relative' }}>
-               <button onClick={() => setSelectedProduct(null)} style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={24} /></button>
-               <h2 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '0.5rem' }}>Elige tu Talla</h2>
-               <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem', fontSize: '0.875rem' }}>{selectedProduct.nombre}</p>
+         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', zIndex: 100, justifyContent: 'center', padding: '1rem'}}>
+            <div className={styles.modalContent}>
+               <button onClick={() => setSelectedProduct(null)} style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'rgba(255,255,255,0.8)', border: 'none', cursor: 'pointer', color: 'var(--text-main)', zIndex: 10, width: '32px', height: '32px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={20} /></button>
                
-               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
-                  {selectedProduct.tallas.map(t => (
-                     <button 
-                       key={t.talla} 
-                       onClick={() => addToCart(t)}
-                       disabled={t.stock <= 0}
-                       style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '2px solid', borderColor: t.stock > 0 ? 'var(--border-color)' : '#e5e7eb', background: t.stock > 0 ? 'var(--surface)' : '#f3f4f6', cursor: t.stock > 0 ? 'pointer' : 'not-allowed', color: t.stock > 0 ? 'var(--text-main)' : '#9ca3af', fontWeight: 700 }}
-                     >
-                       {t.talla}
-                     </button>
-                  ))}
+               {/* Gallery Section */}
+               <div className={styles.modalGallery}>
+                  <img 
+                    src={selectedProduct.imagenes && selectedProduct.imagenes.length > 0 ? selectedProduct.imagenes[currentImgIdx] : selectedProduct.imagen_url} 
+                    alt={selectedProduct.nombre} 
+                    className={styles.modalImage}
+                  />
+                  
+                  {selectedProduct.imagenes && selectedProduct.imagenes.length > 1 && (
+                    <>
+                      <button onClick={() => setCurrentImgIdx(prev => (prev - 1 + selectedProduct.imagenes.length) % selectedProduct.imagenes.length)} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', background: 'rgba(255,255,255,0.7)', border: 'none', borderRadius: '50%', width: '30px', height: '30px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><ChevronLeft size={20} /></button>
+                      <button onClick={() => setCurrentImgIdx(prev => (prev + 1) % selectedProduct.imagenes.length)} style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'rgba(255,255,255,0.7)', border: 'none', borderRadius: '50%', width: '30px', height: '30px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><ChevronRight size={20} /></button>
+                      
+                      <div style={{ position: 'absolute', bottom: '15px', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: '6px' }}>
+                        {selectedProduct.imagenes.map((_, i) => (
+                           <div key={i} onClick={() => setCurrentImgIdx(i)} style={{ width: '8px', height: '8px', borderRadius: '50%', background: i === currentImgIdx ? 'var(--primary)' : 'rgba(255,255,255,0.5)', cursor: 'pointer', transition: 'all 0.3s' }}></div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+               </div>
+
+               {/* Info Section */}
+               <div className={styles.modalInfo}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', marginBottom: '0.5rem' }}>{selectedProduct.categoria}</span>
+                  <h2 style={{ fontSize: '1.75rem', fontWeight: 900, marginBottom: '0.5rem', color: 'var(--text-main)' }}>{selectedProduct.nombre}</h2>
+                  <div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--primary)', marginBottom: '1.5rem' }}>${selectedProduct.precio.toFixed(2)}</div>
+                  
+                  <div style={{ marginBottom: '1.5rem' }}>
+                    <p style={{ fontWeight: 700, fontSize: '0.875rem', marginBottom: '1rem', color: 'var(--text-main)' }}>ELIGE TU TALLA:</p>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem' }}>
+                        {selectedProduct.tallas.map(t => (
+                          <button 
+                            key={t.talla} 
+                            onClick={() => addToCart(t)}
+                            disabled={t.stock <= 0}
+                            style={{ 
+                              padding: '0.75rem 0.25rem', 
+                              borderRadius: 'var(--radius-md)', 
+                              border: '2px solid', 
+                              borderColor: t.stock > 0 ? 'var(--border-color)' : '#f1f1f1', 
+                              background: t.stock > 0 ? 'var(--surface)' : '#f9fafb', 
+                              cursor: t.stock > 0 ? 'pointer' : 'not-allowed', 
+                              color: t.stock > 0 ? 'var(--text-main)' : '#d1d5db', 
+                              fontWeight: 700,
+                              fontSize: '0.85rem',
+                              transition: 'all 0.2s'
+                            }}
+                          >
+                            {t.talla}
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+
+                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 'auto', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
+                    * Al seleccionar una talla, el producto se añadirá automáticamente a tu carrito.
+                  </p>
                </div>
             </div>
          </div>

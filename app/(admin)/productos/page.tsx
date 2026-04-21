@@ -6,12 +6,14 @@ import { getProducts, Product, deleteProduct, updateProduct } from "../../../lib
 import { Package, Edit2, Trash2, Plus, X } from "lucide-react";
 import { CldUploadWidget } from "next-cloudinary";
 import { SystemAlert } from "../../../app/components/SystemAlert";
+import { LoadingModal } from "../../../app/components/LoadingModal";
 
 export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
   
   const uniqueCategories = Array.from(new Set(products.map(p => p.categoria).filter(Boolean)));
   const uniqueSubcategories = Array.from(new Set(products.map(p => p.subcategoria).filter(Boolean)));
@@ -52,13 +54,16 @@ export default function ProductsPage() {
 
   const confirmDelete = async () => {
     if(!productToDelete) return;
+    setIsLoading(true);
     try {
       await deleteProduct(productToDelete.id);
       setSysAlert("Producto eliminado exitosamente.");
       setProductToDelete(null);
-      getProducts().then(setProducts);
+      await getProducts().then(setProducts);
     } catch (err: any) {
-      setSysAlert("Error al eliminar el producto: " + err.message);
+      setSysAlert("Error al eliminar: " + err.message);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -74,7 +79,7 @@ export default function ProductsPage() {
      e.preventDefault();
      if(!formData.nombre || !formData.precio) return;
      
-     // Parse comma or space separated sizes, giving each an arbitrary mock stock of 10
+     setIsLoading(true);
      const parsedTallas = formData.tallasList.split(',').map(s => s.trim()).filter(Boolean).map(t => ({
         talla: t, stock: 10
      }));
@@ -89,24 +94,24 @@ export default function ProductsPage() {
         tallas: parsedTallas.length > 0 ? parsedTallas : [{ talla: "Unitalla", stock: 10 }]
      };
 
-     // Note: we need to import createProduct from api
      const { createProduct } = await import('../../../lib/api');
      try {
        if (editingProductId) {
          await updateProduct(editingProductId, fakeProduct);
-         setSysAlert('Producto actualizado correctamente en la base de datos.');
+         setSysAlert('Producto actualizado correctamente.');
        } else {
          await createProduct(fakeProduct);
-         setSysAlert('Producto guardado correctamente en la base de datos.');
+         setSysAlert('Producto guardado correctamente.');
        }
+       setIsModalOpen(false);
+       setEditingProductId(null);
+       setFormData({ nombre: '', precio: '', categoria: '', subcategoria: '', imagenes: [], tallasList: '' });
+       await getProducts().then(setProducts);
      } catch (err: any) {
-       setSysAlert('Error al guardar el producto: ' + err.message);
+       setSysAlert('Error: ' + err.message);
+     } finally {
+       setIsLoading(false);
      }
-     
-     setIsModalOpen(false);
-     setEditingProductId(null);
-     setFormData({ nombre: '', precio: '', categoria: '', subcategoria: '', imagenes: [], tallasList: '' });
-     getProducts().then(setProducts); // refresh list
   };
 
   const openNewModal = () => {
@@ -302,6 +307,7 @@ export default function ProductsPage() {
       )}
 
       <SystemAlert message={sysAlert} onClose={() => setSysAlert("")} />
+      {isLoading && <LoadingModal message="Actualizando inventario..." submessage="Sincronizando productos y existencias." />}
     </div>
   );
 }

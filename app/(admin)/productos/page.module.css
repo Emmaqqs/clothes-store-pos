@@ -121,3 +121,19 @@
   background: var(--border-color);
   color: var(--primary);
 }
+
+@media (max-width: 1024px) {
+  .header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+
+  .tableContainer {
+    overflow-x: auto; /* Scroll horizontal para tablas en móvil */
+  }
+
+  .table {
+    min-width: 700px; /* Asegura que la tabla no se colapse demasiado */
+  }
+}

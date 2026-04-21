@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import styles from "./page.module.css";
-import { getProducts, getClients, createSale, Product, Client, SizeStock } from "../../../lib/api";
-import { ShoppingCart, Search, X } from "lucide-react";
+import { getProducts, getClients, createSale, createClient, Product, Client, SizeStock } from "../../../lib/api";
+import { ShoppingCart, Search, X, UserPlus } from "lucide-react";
+import { LoadingModal } from "../../../app/components/LoadingModal";
 
 export default function POSPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -14,13 +15,17 @@ export default function POSPage() {
   const [cart, setCart] = useState<{producto: Product, talla: string, cantidad: number}[]>([]);
   
   const [selectedClient, setSelectedClient] = useState<string>('public');
-  const [clientSearchQuery, setClientSearchQuery] = useState("");
+  const [clientSearchQuery, setClientSearchQuery] = useState("Público General");
   const [isClientDropdownOpen, setIsClientDropdownOpen] = useState(false);
   const [paymentType, setPaymentType] = useState<'contado' | 'plazos'>('contado');
   const [initialPaymentStr, setInitialPaymentStr] = useState<string>('');
 
   const [sizeModalProduct, setSizeModalProduct] = useState<Product | null>(null);
   const [modalMsg, setModalMsg] = useState<{title: string, message: string} | null>(null);
+  const [isMobileCartVisible, setIsMobileCartVisible] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isQuickClientOpen, setIsQuickClientOpen] = useState(false);
+  const [quickClientForm, setQuickClientForm] = useState({ nombre: '', telefono: '', cumpleanos: '' });
 
   useEffect(() => {
     getProducts().then(setProducts);
@@ -90,6 +95,7 @@ export default function POSPage() {
        if(initialPayment <= 0 || initialPayment >= total) return showAlert("Anticipo inválido", "En pagos a plazos, el anticipo inicial debe ser mayor a $0 y menor al total del ticket.");
     }
 
+    setIsLoading(true);
     try {
       await createSale({
         cliente_id: selectedClient === 'public' ? null : selectedClient,
@@ -97,16 +103,44 @@ export default function POSPage() {
         tipo_pago: paymentType,
         pago_inicial: initialPayment
       });
-      showAlert("Venta Registrada", "La venta se guardó correctamente en la base de datos conectada a Supabase. El recibo se ha emitido y el stock se descontó.");
       setCart([]);
       setInitialPaymentStr('');
       setSelectedClient('public');
       setClientSearchQuery('');
-      getProducts().then(setProducts); 
+      setIsMobileCartVisible(false); // Cerramos el carrito en móvil
+      await getProducts().then(setProducts);
+      showAlert("Venta Registrada", "La venta se guardó correctamente. El stock ha sido actualizado.");
     } catch(err) {
-      showAlert("Error del Sistema", "Ocurrió un problema guardando la venta en Supabase. Revisa tu conexión a internet.");
+      showAlert("Error del Sistema", "Ocurrió un problema guardando la venta. Revisa tu conexión.");
+    } finally {
+      setIsLoading(false);
     }
   };
+
+  const handleQuickClientSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if(!quickClientForm.nombre) return;
+    setIsLoading(true);
+    try {
+      const newClient = await createClient({
+        nombre: quickClientForm.nombre,
+        telefono: quickClientForm.telefono,
+        cumpleanos: quickClientForm.cumpleanos || undefined,
+        puntos: 0
+      });
+      setSelectedClient(newClient.id);
+      setClientSearchQuery(newClient.nombre);
+      setIsQuickClientOpen(false);
+      setQuickClientForm({ nombre: '', telefono: '', cumpleanos: '' });
+      await getClients().then(setClients);
+    } catch(err) {
+      showAlert("Error", "No se pudo registrar al cliente rápidamente.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const filteredClients = clients.filter(c => c.nombre.toLowerCase().includes(clientSearchQuery.toLowerCase()));
 
   const filteredProducts = products.filter(p => 
       p.nombre.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -115,7 +149,7 @@ export default function POSPage() {
   );
 
   return (
-    <div className={styles.container}>
+    <div className={`${styles.container} ${isMobileCartVisible ? styles.cartActive : ""}`}>
       {/* Products Section */}
       <div className={styles.productsSection}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: "1.5rem" }}>
@@ -170,8 +204,17 @@ export default function POSPage() {
       </div>
 
       {/* Cart & Checkout Section */}
-      <div className={styles.cartSection}>
-        <h2 style={{ marginBottom: "1.5rem", fontWeight: 800 }}>Ticket Actual</h2>
+      <div className={`${styles.cartSection} ${isMobileCartVisible ? styles.cartVisible : ""}`}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+          <h2 style={{ fontWeight: 800, margin: 0 }}>Ticket Actual</h2>
+          {/* Close button for mobile */}
+          <button 
+            className={styles.mobileCloseCart}
+            onClick={() => setIsMobileCartVisible(false)}
+          >
+            <X size={24} />
+          </button>
+        </div>
         
         <div className={styles.cartList}>
           {cart.length === 0 ? (
@@ -202,40 +245,57 @@ export default function POSPage() {
         <div className={styles.checkoutBox}>
           {/* Client Select */}
           <div style={{ marginBottom: "1.25rem", position: 'relative' }}>
-            <label style={{ display: "block", fontSize: "0.875rem", marginBottom: "0.5rem", fontWeight: 700 }}>Cliente Asignado</label>
-            <input 
-              type="text" 
-              placeholder="Escribe para buscar cliente..." 
-              value={clientSearchQuery} 
-              onChange={e => {
-                  setClientSearchQuery(e.target.value);
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+              <label style={{ fontSize: "0.875rem", fontWeight: 700 }}>Cliente Asignado</label>
+              <button 
+                type="button"
+                onClick={() => setIsQuickClientOpen(true)}
+                style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '0.75rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
+              >
+                <UserPlus size={14} /> Registrar Nuevo
+              </button>
+            </div>
+            <div style={{ position: 'relative' }}>
+              <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', zIndex: 5 }} />
+              <input 
+                type="text" 
+                placeholder="Buscar cliente..." 
+                value={clientSearchQuery} 
+                onChange={e => {
+                    setClientSearchQuery(e.target.value);
+                    setIsClientDropdownOpen(true);
+                    if(!e.target.value) {
+                       setSelectedClient('public');
+                    } else {
+                       const match = clients.find(c => c.nombre.toLowerCase() === e.target.value.toLowerCase());
+                       if(match) setSelectedClient(match.id);
+                       else setSelectedClient('public');
+                    }
+                }}
+                onFocus={() => {
                   setIsClientDropdownOpen(true);
-                  if(!e.target.value) {
-                     setSelectedClient('public');
-                  } else {
-                     // Find if there's an exact match early
-                     const match = clients.find(c => c.nombre.toLowerCase() === e.target.value.toLowerCase());
-                     if(match) setSelectedClient(match.id);
-                     else setSelectedClient('public');
-                  }
-              }}
-              onFocus={() => setIsClientDropdownOpen(true)}
-              onBlur={() => setTimeout(() => setIsClientDropdownOpen(false), 200)}
-              className={styles.select}
-              style={{ width: '100%', marginBottom: 0, padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '0.875rem' }}
-            />
-            {isClientDropdownOpen && (
-               <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--surface)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', zIndex: 10, maxHeight: '200px', overflowY: 'auto', boxShadow: 'var(--shadow-md)', marginTop: '4px' }}>
-                   <div style={{ padding: '0.75rem', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', background: selectedClient === 'public' && !clientSearchQuery ? '#3f3f46' : 'transparent', color: 'var(--text-main)', fontWeight: 600, fontSize: '0.875rem' }} onMouseDown={() => { setSelectedClient('public'); setClientSearchQuery("Público General"); setIsClientDropdownOpen(false); }}>
-                      Público General
-                   </div>
-                   {clients.filter(c => c.nombre.toLowerCase().includes(clientSearchQuery.toLowerCase()) && clientSearchQuery !== "Público General").map(c => (
-                      <div key={c.id} style={{ padding: '0.75rem', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', background: selectedClient === c.id ? 'var(--primary)' : 'transparent', color: selectedClient === c.id ? 'white' : 'var(--text-main)', fontSize: '0.875rem' }} onMouseDown={() => { setSelectedClient(c.id); setClientSearchQuery(c.nombre); setIsClientDropdownOpen(false); }}>
-                         {c.nombre}
-                      </div>
-                   ))}
-               </div>
-            )}
+                  if(clientSearchQuery === "Público General") setClientSearchQuery("");
+                }}
+                onBlur={() => setTimeout(() => {
+                  setIsClientDropdownOpen(false);
+                  if(clientSearchQuery === "") setClientSearchQuery("Público General");
+                }, 200)}
+                className={styles.select}
+                style={{ width: '100%', marginBottom: 0, padding: '0.75rem 0.75rem 0.75rem 2.5rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '0.875rem' }}
+              />
+              {isClientDropdownOpen && clientSearchQuery !== "Público General" && (
+                <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--surface)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', zIndex: 20, maxHeight: '200px', overflowY: 'auto', boxShadow: 'var(--shadow-md)', marginTop: '4px' }}>
+                    <div style={{ padding: '0.75rem', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', background: selectedClient === 'public' ? 'rgba(255,255,255,0.05)' : 'transparent', color: 'var(--text-main)', fontWeight: 600, fontSize: '0.875rem' }} onMouseDown={() => { setSelectedClient('public'); setClientSearchQuery("Público General"); setIsClientDropdownOpen(false); }}>
+                        ✓ Público General
+                    </div>
+                    {filteredClients.map(c => (
+                        <div key={c.id} style={{ padding: '0.75rem', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', background: selectedClient === c.id ? 'var(--primary)' : 'transparent', color: selectedClient === c.id ? 'white' : 'var(--text-main)', fontSize: '0.875rem' }} onMouseDown={() => { setSelectedClient(c.id); setClientSearchQuery(c.nombre); setIsClientDropdownOpen(false); }}>
+                          {c.nombre} <span style={{ fontSize: '0.7rem', opacity: 0.6 }}>({c.telefono})</span>
+                        </div>
+                    ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <div style={{ marginBottom: "1.25rem" }}>
@@ -350,6 +410,48 @@ export default function POSPage() {
                </button>
             </div>
          </div>
+      )}
+
+      {/* Floating cart button for mobile */}
+      {cart.length > 0 && !isMobileCartVisible && (
+        <button 
+          className={styles.floatingCartBtn}
+          onClick={() => setIsMobileCartVisible(true)}
+        >
+          <div className={styles.cartBadge}>{cart.length}</div>
+          Ver Ticket y Cobrar
+          <ShoppingCart size={20} />
+        </button>
+      )}
+
+      {/* Loading Modal */}
+      {isLoading && <LoadingModal message="Procesando..." submessage="Sincronizando datos con el servidor seguro." />}
+
+      {/* Quick Client Modal */}
+      {isQuickClientOpen && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000}}>
+           <div style={{ background: 'var(--surface)', padding: '2rem', borderRadius: 'var(--radius-lg)', width: '90%', maxWidth: '400px', boxShadow: 'var(--shadow-lg)' }}>
+              <h2 style={{ marginBottom: '1.5rem', fontWeight: 800 }}>Alta rápida de cliente</h2>
+              <form onSubmit={handleQuickClientSave} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>Nombre Completo</label>
+                    <input autoFocus required type="text" value={quickClientForm.nombre} onChange={e => setQuickClientForm({...quickClientForm, nombre: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'white' }} />
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>Teléfono</label>
+                    <input required type="text" placeholder="Ej: 0000000000" value={quickClientForm.telefono} onChange={e => setQuickClientForm({...quickClientForm, telefono: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'white' }} />
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>Cumpleaños (Opcional)</label>
+                    <input type="date" value={quickClientForm.cumpleanos} onChange={e => setQuickClientForm({...quickClientForm, cumpleanos: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'white' }} />
+                  </div>
+                  <div style={{ marginTop: '1rem', display: 'flex', gap: '1rem' }}>
+                    <button type="button" onClick={() => setIsQuickClientOpen(false)} style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-md)', background: 'var(--background)', color: 'var(--text-main)', fontWeight: 600 }}>Cancelar</button>
+                    <button type="submit" style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-md)', background: 'var(--primary)', color: 'white', fontWeight: 800 }}>Registrar</button>
+                  </div>
+              </form>
+           </div>
+        </div>
       )}
 
     </div>

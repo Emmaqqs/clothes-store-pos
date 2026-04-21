@@ -1,8 +1,8 @@
 /* CSS Grid Catalog para la Tienda Pública */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 2rem;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); /* Reducimos el ancho mínimo para que quepan más */
+  gap: 1.5rem; /* Ajustamos el espacio entre tarjetas */
 }
 
 .card {
@@ -14,6 +14,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
+  /* Eliminamos el min-height fijo para que la relación de aspecto mande */
   box-shadow: var(--shadow-sm);
 }
 
@@ -26,7 +27,7 @@
 /* 🖼️ ASPECT RATIO NORMALIZATION */
 .imageContainer {
   width: 100%;
-  aspect-ratio: 4 / 3; /* Proporción uniforme sin importar si es retrato o paisaje */
+  aspect-ratio: 3 / 4; /* Cambiamos a formato vertical, más elegante para moda */
   overflow: hidden;
   background-color: var(--background);
 }
@@ -43,10 +44,11 @@
 }
 
 .content {
-  padding: 1.5rem;
+  padding: 1rem; /* Reducimos padding para tarjetas más pequeñas */
   display: flex;
   flex-direction: column;
   flex: 1;
+  justify-content: space-between;
 }
 
 .category {
@@ -58,24 +60,24 @@
 }
 
 .title {
-  font-size: 1.1rem;
+  font-size: 0.95rem; /* Título un poco más pequeño */
   font-weight: 800;
-  margin: 0.5rem 0;
+  margin: 0.4rem 0;
   color: var(--text-main);
-  line-height: 1.3;
+  line-height: 1.2;
 }
 
 .price {
-  font-size: 1.25rem;
+  font-size: 1.1rem; /* Precio ajustado */
   font-weight: 900;
   color: var(--primary);
 }
 
 .footer {
-  margin-top: 1rem;
+  margin-top: 0.75rem;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .actionBtn {
@@ -99,3 +101,72 @@
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
 }
+
+.modalContent {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  width: 100%;
+  max-width: 850px;
+  max-height: 90vh;
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+  box-shadow: var(--shadow-xl);
+  animation: modalAppear 0.3s ease-out;
+}
+
+.modalInfo {
+  flex: 1;
+  padding: 2.5rem;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+@keyframes modalAppear {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (max-width: 768px) {
+  .modalContent {
+    flex-direction: column;
+    max-height: 92vh;
+    width: 95%;
+    overflow-y: auto;
+  }
+  
+  .modalInfo {
+    padding: 1.25rem;
+    overflow-y: visible;
+  }
+
+  .modalGallery {
+    min-height: 250px !important;
+    height: 40vh; /* Altura relativa al dispositivo */
+    flex: none;
+  }
+
+  /* Ajustamos fuentes en móvil para ganar espacio */
+  .modalInfo h2 {
+    font-size: 1.4rem !important;
+  }
+}
+
+.modalGallery {
+  flex: 1.2;
+  background: var(--background);
+  position: relative;
+  min-height: 450px;
+  max-height: 100%;
+}
+
+.modalImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+

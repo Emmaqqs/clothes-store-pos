@@ -3,7 +3,8 @@
 import styles from "./layout.module.css";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, ShoppingCart, Users, Package, Globe, UserCircle, CreditCard } from "lucide-react";
+import { BarChart3, ShoppingCart, Users, Package, Globe, UserCircle, CreditCard, Menu, X } from "lucide-react";
+import { useState, useEffect } from "react";
 
 export default function AdminLayout({
   children,
@@ -11,14 +12,31 @@ export default function AdminLayout({
   children: React.ReactNode;
 }>) {
   const pathname = usePathname();
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const getNavItemClass = (path: string) => {
     return `${styles.navItem} ${pathname === path ? styles.activeNavItem : ""}`;
   };
 
+  // Close sidebar on navigation (mobile)
+  useEffect(() => {
+    setIsSidebarOpen(false);
+  }, [pathname]);
+
   return (
     <div className={styles.container}>
-      <aside className={styles.sidebar}>
+      {/* Mobile Header */}
+      <header className={styles.mobileHeader}>
+          <div className={styles.mobileLogo}>IRKESA</div>
+          <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className={styles.menuBtn}>
+             {isSidebarOpen ? <X size={24} /> : <Menu size={24} />}
+          </button>
+      </header>
+
+      {/* Overlay for mobile */}
+      {isSidebarOpen && <div className={styles.overlay} onClick={() => setIsSidebarOpen(false)}></div>}
+
+      <aside className={`${styles.sidebar} ${isSidebarOpen ? styles.sidebarOpen : ""}`}>
         <div className={styles.logo}>
           IRKESA
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600, marginTop: '0.25rem' }}>
@@ -27,8 +45,8 @@ export default function AdminLayout({
         </div>
 
         {/* User Card */}
-        <div style={{ background: 'var(--background)', padding: '1rem', borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem'}}>
-           <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'linear-gradient(135deg, var(--primary), var(--secondary))', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className={styles.userCard}>
+           <div className={styles.userAvatar}>
              <UserCircle size={24} />
            </div>
            <div>

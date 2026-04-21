@@ -5,6 +5,7 @@ import styles from "./page.module.css";
 import { getClients, getSales, getSaleDetails, getProducts, Client, Sale, SaleDetail, Product, createClient, updateClient } from "../../../lib/api";
 import { Users, Plus, Cake, Gift, CalendarDays, Edit2, History, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, X, Search } from "lucide-react";
 import { SystemAlert } from "../../../app/components/SystemAlert";
+import { LoadingModal } from "../../../app/components/LoadingModal";
 
 export default function ClientesPage() {
   const [clients, setClients] = useState<Client[]>([]);
@@ -14,10 +15,11 @@ export default function ClientesPage() {
   const [clientSaleDetails, setClientSaleDetails] = useState<SaleDetail[]>([]);
   const [productsCache, setProductsCache] = useState<Product[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [sysAlert, setSysAlert] = useState("");
   const [isNewClientModalOpen, setIsNewClientModalOpen] = useState(false);
   const [newClientForm, setNewClientForm] = useState({ nombre: '', telefono: '', cumpleanos: '' });
-  const [editClientForm, setEditClientForm] = useState({ id: '', nombre: '', telefono: '' });
+  const [editClientForm, setEditClientForm] = useState({ id: '', nombre: '', telefono: '', cumpleanos: '' });
   const [historySearch, setHistorySearch] = useState("");
 
 
@@ -45,7 +47,7 @@ export default function ClientesPage() {
     setSelectedClient(client);
     setModalType(type);
     if (type === 'editar') {
-       setEditClientForm({ id: client.id, nombre: client.nombre, telefono: client.telefono || '' });
+       setEditClientForm({ id: client.id, nombre: client.nombre, telefono: client.telefono || '', cumpleanos: client.cumpleanos || '' });
     }
     if (type === 'historial') {
        setHistorySearch("");
@@ -74,27 +76,33 @@ export default function ClientesPage() {
   const handleSaveNewClient = async (e: React.FormEvent) => {
      e.preventDefault();
      if(!newClientForm.nombre) return;
+     setIsLoading(true);
      try {
        await createClient({ nombre: newClientForm.nombre, telefono: newClientForm.telefono, cumpleanos: newClientForm.cumpleanos || undefined });
        setSysAlert("Cliente registrado exitosamente.");
        setIsNewClientModalOpen(false);
        setNewClientForm({ nombre: '', telefono: '', cumpleanos: '' });
-       getClients().then(setClients);
+       await getClients().then(setClients);
      } catch(err: any) {
        setSysAlert("Error al registrar cliente: " + err.message);
+     } finally {
+       setIsLoading(false);
      }
   };
 
   const handleUpdateClient = async (e: React.FormEvent) => {
      e.preventDefault();
      if(!editClientForm.nombre) return;
+     setIsLoading(true);
      try {
-       await updateClient(editClientForm.id, { nombre: editClientForm.nombre, telefono: editClientForm.telefono });
+       await updateClient(editClientForm.id, { nombre: editClientForm.nombre, telefono: editClientForm.telefono, cumpleanos: editClientForm.cumpleanos || undefined });
        setSysAlert("Cliente actualizado exitosamente.");
        closeModal();
-       getClients().then(setClients);
+       await getClients().then(setClients);
      } catch(err: any) {
        setSysAlert("Error al actualizar cliente: " + err.message);
+     } finally {
+       setIsLoading(false);
      }
   };
 
@@ -310,6 +318,10 @@ export default function ClientesPage() {
                       <label style={{ fontSize: '0.875rem', fontWeight: 600}}>Teléfono</label>
                       <input type="text" value={editClientForm.telefono} onChange={e => setEditClientForm({...editClientForm, telefono: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)'}}/>
                     </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <label style={{ fontSize: '0.875rem', fontWeight: 600}}>Cumpleaños</label>
+                      <input type="date" value={editClientForm.cumpleanos} onChange={e => setEditClientForm({...editClientForm, cumpleanos: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)'}}/>
+                    </div>
                     <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end', gap: '1rem'}}>
                        <button type="button" onClick={closeModal} style={{ background: 'var(--background)', color: 'var(--text-main)', padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', fontWeight: 600}}>Cancelar</button>
                        <button type="submit" style={{ background: 'var(--primary)', color: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', fontWeight: 600}}>Guardar Cambios</button>
@@ -354,6 +366,7 @@ export default function ClientesPage() {
       )}
 
       <SystemAlert message={sysAlert} onClose={() => setSysAlert("")} />
+      {isLoading && <LoadingModal message="Gestionando cliente..." submessage="Actualizando información en el servidor seguro." />}
     </div>
   );
 }
