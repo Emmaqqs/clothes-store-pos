@@ -240,9 +240,9 @@ export default function CobranzaPage() {
 
                           {/* ── Payment History ── */}
                           {isTicketExpanded && (
-                            <div style={{ margin: '0 1.5rem 1rem', background: 'var(--background)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', overflow: 'hidden' }}>
+                            <div className={styles.paymentHistoryContainer}>
                               {/* Initial payment row */}
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', padding: '0.5rem 1rem', background: 'rgba(22,163,74,0.08)', borderBottom: '1px solid var(--border-color)', fontSize: '0.8rem' }}>
+                              <div className={styles.paymentRow} style={{ background: 'rgba(22,163,74,0.08)' }}>
                                 <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Anticipo inicial</span>
                                 <span style={{ color: 'var(--text-muted)' }}>{new Date(ticket.fecha).toLocaleDateString()}</span>
                                 <span style={{ color: '#16a34a', fontWeight: 700 }}>+${ticket.pago_inicial.toFixed(2)}</span>
@@ -254,7 +254,7 @@ export default function CobranzaPage() {
                                 </div>
                               ) : (
                                 ticketPayments.map((pmt, i) => (
-                                  <div key={pmt.id} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', padding: '0.5rem 1rem', borderBottom: i < ticketPayments.length - 1 ? '1px solid var(--border-color)' : 'none', fontSize: '0.8rem', background: i % 2 === 0 ? 'transparent' : 'rgba(0,0,0,0.02)' }}>
+                                  <div key={pmt.id} className={styles.paymentRow}>
                                     <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
                                       Abono #{i + 1} <span style={{ fontSize: '0.7rem', background: 'var(--surface)', padding: '1px 5px', borderRadius: '4px', marginLeft: '4px' }}>{pmt.metodo_pago}</span>
                                     </span>
@@ -265,7 +265,7 @@ export default function CobranzaPage() {
                               )}
 
                               {/* Total row */}
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', padding: '0.5rem 1rem', borderTop: '1px solid var(--border-color)', fontSize: '0.8rem', fontWeight: 700, background: 'rgba(0,0,0,0.03)' }}>
+                              <div className={styles.paymentRow} style={{ borderTop: '1px solid var(--border-color)', fontWeight: 700, background: 'rgba(0,0,0,0.03)' }}>
                                 <span style={{ color: 'var(--text-main)' }}>Total abonado</span>
                                 <span></span>
                                 <span style={{ color: '#16a34a' }}>${pagado.toFixed(2)}</span>

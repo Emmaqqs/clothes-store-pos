@@ -121,6 +121,10 @@ export default function ClientesPage() {
   }
 
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+
+  // Reset selected day when month/year changes
+  useEffect(() => { setSelectedDay(null); }, [currentMonth, currentYear]);
 
   return (
     <div>
@@ -143,8 +147,8 @@ export default function ClientesPage() {
       </div>
 
       {isCalendarOpen && (
-      <div style={{ marginBottom: '3rem', background: 'var(--surface)', padding: '1.5rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-sm)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+      <div className={styles.calendarContainer}>
+        <div className={styles.calendarHeader}>
           <h2 style={{ fontSize: '1.25rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
             <CalendarDays size={24} color="var(--primary)" /> Calendario de Cumpleaños
           </h2>
@@ -155,34 +159,38 @@ export default function ClientesPage() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '0.5rem', textAlign: 'center', fontWeight: 'bold', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+        <div className={styles.weekdayGrid}>
           <div>Dom</div><div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div>
         </div>
         
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '0.5rem', minHeight: '300px' }}>
+        <div className={styles.dayGrid}>
           {Array.from({ length: firstDayOfMonth }).map((_, i) => (
-            <div key={`empty-${i}`} style={{ background: 'var(--background)', opacity: 0.3, borderRadius: 'var(--radius-md)' }}></div>
+            <div key={`empty-${i}`} className={styles.emptyCell}></div>
           ))}
           {Array.from({ length: daysInMonth }).map((_, i) => {
             const day = i + 1;
             const bdays = getBirthdaysForDay(day);
             const isToday = currentMonth === today.getMonth() && currentYear === today.getFullYear() && day === today.getDate();
+            const isSelected = selectedDay === day;
 
             return (
-              <div key={`day-${day}`} style={{ 
-                background: isToday ? 'var(--primary)' : (bdays.length > 0 ? 'rgba(255, 77, 109, 0.15)' : 'var(--background)'), 
-                color: isToday ? 'white' : (bdays.length > 0 ? 'var(--primary)' : 'var(--text-main)'),
-                border: bdays.length > 0 && !isToday ? '1px solid var(--primary)' : 'none',
-                padding: '0.5rem', 
-                borderRadius: 'var(--radius-md)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.25rem',
-                minHeight: '80px'
-              }}>
+              <div 
+                key={`day-${day}`} 
+                className={styles.dayCell} 
+                onClick={() => setSelectedDay(day)}
+                style={{ 
+                  background: isSelected ? 'rgba(255, 77, 109, 0.3)' : (isToday ? 'var(--primary)' : (bdays.length > 0 ? 'rgba(255, 77, 109, 0.15)' : 'var(--background)')), 
+                  color: isToday ? 'white' : (bdays.length > 0 ? 'var(--primary)' : 'var(--text-main)'),
+                  border: isSelected ? '2px solid var(--primary)' : (bdays.length > 0 && !isToday ? '1px solid var(--primary)' : 'none'),
+                  cursor: 'pointer'
+                }}
+              >
                 <span style={{ fontWeight: 700, alignSelf: 'flex-end', fontSize: '0.875rem' }}>{day}</span>
                 {bdays.map(c => (
-                   <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.65rem', background: isToday ? 'rgba(0,0,0,0.2)' : 'var(--primary)', color: 'white', padding: '0.15rem 0.25rem', borderRadius: '4px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}} title={c.nombre}>
+                   <div key={c.id} className={styles.birthdayLabel} style={{ 
+                     background: isToday ? 'rgba(0,0,0,0.2)' : 'var(--primary)', 
+                     color: 'white'
+                   }} title={c.nombre}>
                      <Gift size={12} /> {c.nombre}
                    </div>
                 ))}
@@ -190,6 +198,27 @@ export default function ClientesPage() {
             )
           })}
         </div>
+
+        {selectedDay && (
+          <div style={{ marginTop: '1.5rem', padding: '1rem', background: 'var(--background)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', animation: 'fadeIn 0.2s ease-out' }}>
+             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                <h3 style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-main)' }}>Cumpleaños el {selectedDay} de {monthNames[currentMonth]}</h3>
+                <button onClick={() => setSelectedDay(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={16} /></button>
+             </div>
+             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {getBirthdaysForDay(selectedDay).length === 0 ? (
+                  <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>No hay cumpleaños registrados para este día.</p>
+                ) : (
+                  getBirthdaysForDay(selectedDay).map(c => (
+                    <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)' }}>
+                       <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{c.nombre}</div>
+                       <button onClick={() => openModal(c, 'editar')} style={{ fontSize: '0.75rem', color: 'var(--primary)', fontWeight: 600, background: 'none', border: 'none', textDecoration: 'underline', cursor: 'pointer' }}>Ver Perfil</button>
+                    </div>
+                  ))
+                )}
+             </div>
+          </div>
+        )}
       </div>
       )}
 

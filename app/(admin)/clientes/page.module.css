@@ -148,3 +148,112 @@
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   }
 }
+
+/* Calendar Styles */
+.calendarContainer {
+  background: var(--surface);
+  padding: 1.5rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 3rem;
+  overflow: hidden;
+}
+
+.calendarHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.weekdayGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.5rem;
+  text-align: center;
+  font-weight: 800;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.dayGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.5rem;
+  min-height: 400px;
+}
+
+.dayCell {
+  background: var(--background);
+  padding: 0.5rem;
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-height: 80px;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.emptyCell {
+  background: var(--background);
+  opacity: 0.2;
+  border-radius: var(--radius-md);
+}
+
+.birthdayLabel {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.65rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 768px) {
+  .calendarContainer { padding: 1rem; }
+  .calendarHeader {
+    flex-direction: column;
+    gap: 1rem;
+    text-align: center;
+  }
+
+  .weekdayGrid { gap: 2px; font-size: 0.65rem; }
+
+  .dayGrid {
+    min-height: auto;
+    gap: 2px;
+  }
+
+  .dayCell {
+    min-height: 50px;
+    padding: 0.25rem;
+    border-radius: 4px;
+  }
+
+  .dayCell span {
+    font-size: 0.7rem !important;
+  }
+
+  .birthdayLabel {
+    padding: 2px;
+    font-size: 0; 
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin: 2px auto 0;
+    justify-content: center;
+    min-height: 6px;
+  }
+
+  .birthdayLabel svg {
+    display: none;
+  }
+}
