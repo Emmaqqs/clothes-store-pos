@@ -3,7 +3,10 @@
 import { useState, useEffect } from "react";
 import styles from "./page.module.css";
 import { getSales, getSaleDetails, getProducts, getClients, Sale, SaleDetail, Product, Client } from "../../../lib/api";
-import { Sun, Calendar, CalendarDays, Wallet, Trophy, Gem, BarChart3, Search } from "lucide-react";
+import { Sun, Calendar, CalendarDays, Wallet, Trophy, Search, Users } from "lucide-react";
+import { CustomSelect } from "../../components/CustomSelect";
+import { shortId } from "../../../lib/utils";
+import { normalize } from "../../../lib/utils";
 
 export default function DashboardPage() {
   const [sales, setSales] = useState<Sale[]>([]);
@@ -14,6 +17,9 @@ export default function DashboardPage() {
   // Expandable breakdown state
   const [breakdownType, setBreakdownType] = useState<'hoy' | 'semana' | 'mes' | 'historico' | null>(null);
   const [dashboardSearch, setDashboardSearch] = useState("");
+
+  // Top clients ranking count
+  const [topClientsCount, setTopClientsCount] = useState(3);
 
   useEffect(() => {
     Promise.all([getSales(), getSaleDetails(), getProducts(), getClients()]).then(
@@ -81,8 +87,13 @@ export default function DashboardPage() {
     clientVisits[s.cliente_id].total += s.total;
   });
 
-  const topClientId = Object.keys(clientVisits).sort((a, b) => clientVisits[b].total - clientVisits[a].total)[0];
-  const topClient = clients.find(c => c.id === topClientId);
+  const sortedClients = Object.keys(clientVisits)
+    .sort((a, b) => clientVisits[b].total - clientVisits[a].total)
+    .slice(0, topClientsCount)
+    .map(cId => ({
+      client: clients.find(c => c.id === cId),
+      ...clientVisits[cId]
+    }));
 
   return (
     <div>
@@ -150,12 +161,12 @@ export default function DashboardPage() {
                     </thead>
                     <tbody>
                       {getBreakdownList().filter(s => {
-                         const q = dashboardSearch.toLowerCase();
-                         const typeStr = s.tipo_pago.toLowerCase();
-                         return getClientName(s.cliente_id).toLowerCase().includes(q) || new Date(s.fecha).toLocaleString().toLowerCase().includes(q) || s.id.toLowerCase().includes(q) || typeStr.includes(q);
+                         const q = normalize(dashboardSearch);
+                         const typeStr = normalize(s.tipo_pago);
+                         return normalize(getClientName(s.cliente_id)).includes(q) || normalize(new Date(s.fecha).toLocaleString()).includes(q) || s.id.toLowerCase().includes(q) || typeStr.includes(q);
                       }).map(sale => (
                          <tr key={sale.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                            <td style={{ padding: '0.75rem', fontWeight: 600 }}>#{sale.id}</td>
+                         <td style={{ padding: '0.75rem', fontWeight: 600 }}>{shortId(sale.id)}</td>
                             <td style={{ padding: '0.75rem' }}>{new Date(sale.fecha).toLocaleString()}</td>
                             <td style={{ padding: '0.75rem' }}>{getClientName(sale.cliente_id)}</td>
                             <td style={{ padding: '0.75rem' }}>
@@ -183,13 +194,45 @@ export default function DashboardPage() {
             {topProduct ? topProduct.nombre : "Aún sin datos"}
           </div>
         </div>
+      </div>
 
-        <div className={styles.kpiCard}>
-          <div className={styles.kpiLabel} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Gem size={18} /> Mejor Cliente</div>
-          <div className={styles.kpiValue} style={{ fontSize: "1.25rem", marginTop: "0.5rem" }}>
-            {topClient ? topClient.nombre : "Aún sin datos"}
+      {/* Top Clients Ranking */}
+      <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', padding: '1.5rem', boxShadow: 'var(--shadow-lg)', border: '1px solid var(--border-color)', marginTop: '1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Users size={22} color="var(--primary)" />
+            <h3 style={{ margin: 0, fontWeight: 800, color: 'var(--text-main)', fontSize: '1.1rem' }}>Ranking de Mejores Clientes</h3>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)', fontWeight: 600 }}>Mostrar top:</span>
+            <CustomSelect
+              id="top-clients-count"
+              value={topClientsCount}
+              onChange={v => setTopClientsCount(Number(v))}
+              options={[1, 2, 3, 5, 10, 15, 20].map(n => ({ label: String(n), value: n }))}
+              minWidth="90px"
+            />
           </div>
         </div>
+
+        {sortedClients.length === 0 ? (
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>No hay clientes registrados aún.</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {sortedClients.map(({ client, count, total }, idx) => (
+              <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', background: idx === 0 ? 'linear-gradient(135deg, rgba(255,215,0,0.1), rgba(255,165,0,0.05))' : 'var(--background)', border: idx === 0 ? '1px solid rgba(255,215,0,0.4)' : '1px solid var(--border-color)' }}>
+                <div style={{ fontSize: idx === 0 ? '1.5rem' : '1.1rem', fontWeight: 900, minWidth: '2.5rem', textAlign: 'center', color: idx === 0 ? '#f59e0b' : idx === 1 ? '#9ca3af' : idx === 2 ? '#b45309' : 'var(--text-muted)' }}>
+                  {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.95rem' }}>{client?.nombre ?? 'Desconocido'}</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>{count} {count === 1 ? 'compra' : 'compras'}</div>
+                </div>
+                <div style={{ fontWeight: 800, color: 'var(--primary)', fontSize: '1rem' }}>${total.toFixed(2)}</div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className={styles.chartsContainer}>

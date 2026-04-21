@@ -5,6 +5,7 @@ import styles from "./page.module.css";
 import { getProducts, getClients, createSale, createClient, Product, Client, SizeStock } from "../../../lib/api";
 import { ShoppingCart, Search, X, UserPlus } from "lucide-react";
 import { LoadingModal } from "../../../app/components/LoadingModal";
+import { normalize } from "../../../lib/utils";
 
 export default function POSPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -106,7 +107,7 @@ export default function POSPage() {
       setCart([]);
       setInitialPaymentStr('');
       setSelectedClient('public');
-      setClientSearchQuery('');
+      setClientSearchQuery('Público General');
       setIsMobileCartVisible(false); // Cerramos el carrito en móvil
       await getProducts().then(setProducts);
       showAlert("Venta Registrada", "La venta se guardó correctamente. El stock ha sido actualizado.");
@@ -140,13 +141,16 @@ export default function POSPage() {
     }
   };
 
-  const filteredClients = clients.filter(c => c.nombre.toLowerCase().includes(clientSearchQuery.toLowerCase()));
-
-  const filteredProducts = products.filter(p => 
-      p.nombre.toLowerCase().includes(searchQuery.toLowerCase()) || 
-      (p.categoria && p.categoria.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (p.subcategoria && p.subcategoria.toLowerCase().includes(searchQuery.toLowerCase()))
+  const filteredClients = clients.filter(c => 
+    normalize(c.nombre).includes(normalize(clientSearchQuery))
   );
+
+  const filteredProducts = products.filter(p => {
+    const q = normalize(searchQuery);
+    return normalize(p.nombre).includes(q) ||
+      (p.categoria && normalize(p.categoria).includes(q)) ||
+      (p.subcategoria && normalize(p.subcategoria).includes(q));
+  });
 
   return (
     <div className={`${styles.container} ${isMobileCartVisible ? styles.cartActive : ""}`}>
@@ -267,7 +271,7 @@ export default function POSPage() {
                     if(!e.target.value) {
                        setSelectedClient('public');
                     } else {
-                       const match = clients.find(c => c.nombre.toLowerCase() === e.target.value.toLowerCase());
+                       const match = clients.find(c => normalize(c.nombre) === normalize(e.target.value));
                        if(match) setSelectedClient(match.id);
                        else setSelectedClient('public');
                     }
