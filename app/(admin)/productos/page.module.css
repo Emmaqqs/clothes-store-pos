@@ -122,18 +122,127 @@
   color: var(--primary);
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 768px) {
   .header {
     flex-direction: column;
     align-items: stretch;
     gap: 1rem;
+    text-align: center;
   }
 
   .tableContainer {
-    overflow-x: auto; /* Scroll horizontal para tablas en móvil */
+    display: none; /* Ocultamos la tabla en móvil pequeño */
   }
 
+  .mobileCardList {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .productCard {
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .cardTop {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    align-items: flex-start;
+  }
+
+  .cardImg {
+    width: 64px;
+    height: 64px;
+    border-radius: var(--radius-md);
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .cardDetails {
+    flex: 1;
+  }
+
+  .cardName {
+    font-weight: 800;
+    font-size: 1rem;
+    margin-bottom: 4px;
+    color: var(--text-main);
+  }
+
+  .cardMeta {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  .cardStock {
+    background: var(--background);
+    padding: 1rem;
+    border-radius: var(--radius-md);
+    margin-bottom: 1rem;
+  }
+
+  .stockGrid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .stockItem {
+    font-size: 0.75rem;
+    background: var(--surface);
+    padding: 4px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .cardActions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+
+  .actionBtnMobile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0.75rem;
+    border-radius: var(--radius-md);
+    font-weight: 700;
+    font-size: 0.875rem;
+    border: 1px solid var(--border-color);
+    background: var(--background);
+    color: var(--text-main);
+  }
+
+  .deleteBtn {
+    background: rgba(239, 68, 68, 0.1);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.2);
+  }
+}
+
+/* Fallback for medium screens */
+@media (min-width: 769px) {
+  .mobileCardList {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) and (min-width: 769px) {
+  .tableContainer {
+    overflow-x: auto;
+  }
   .table {
-    min-width: 700px; /* Asegura que la tabla no se colapse demasiado */
+    min-width: 800px;
   }
 }
