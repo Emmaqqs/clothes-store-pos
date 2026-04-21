@@ -126,8 +126,7 @@ export default function POSPage() {
       const newClient = await createClient({
         nombre: quickClientForm.nombre,
         telefono: quickClientForm.telefono,
-        cumpleanos: quickClientForm.cumpleanos || undefined,
-        puntos: 0
+        cumpleanos: quickClientForm.cumpleanos || undefined
       });
       setSelectedClient(newClient.id);
       setClientSearchQuery(newClient.nombre);
