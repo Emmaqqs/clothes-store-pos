@@ -44,6 +44,8 @@ export interface Sale {
   tipo_pago: 'contado' | 'plazos';
   pago_inicial: number;
   saldo_pendiente: number;
+  estado?: string;
+  notas?: string;
 }
 
 export interface SalePayment {
@@ -108,7 +110,7 @@ export const updateClient = async (id: string, updates: Partial<Client>): Promis
 };
 
 export const getSales = async (): Promise<Sale[]> => {
-  const { data, error } = await supabase.from('sales').select('*').order('fecha', { ascending: true });
+  const { data, error } = await supabase.from('sales').select('id, cliente_id, fecha, total, tipo_pago, pago_inicial, saldo_pendiente, estado, notas').order('fecha', { ascending: true });
   if (error) {
     console.error('Error fetching sales:', error);
     return [];
@@ -218,6 +220,34 @@ export const getSalePaymentsByVentaIds = async (ventaIds: string[]): Promise<Sal
     return [];
   }
   return data;
+};
+
+export const addManualExpense = async (clientId: string, monto: number, descripcion: string): Promise<Sale> => {
+  const { data: saleRes, error: saleError } = await supabase.from('sales').insert({
+    cliente_id: clientId,
+    total: monto,
+    tipo_pago: 'contado',
+    pago_inicial: monto,
+    saldo_pendiente: 0,
+    estado: 'manual',
+    notas: descripcion,
+  }).select().single();
+
+  if (saleError) throw new Error(saleError.message);
+
+  const { data: clientData } = await supabase.from('clients')
+    .select('total_compras')
+    .eq('id', clientId)
+    .single();
+
+  if (clientData) {
+    await supabase.from('clients').update({
+      total_compras: Number(clientData.total_compras || 0) + monto,
+      ultima_compra: new Date().toISOString(),
+    }).eq('id', clientId);
+  }
+
+  return saleRes;
 };
 
 export const createProduct = async (product: Omit<Product, 'id' | 'created_at'>): Promise<Product> => {

@@ -16,7 +16,8 @@ export default function POSPage() {
   const [cart, setCart] = useState<{producto: Product, talla: string, cantidad: number}[]>([]);
   
   const [selectedClient, setSelectedClient] = useState<string>('public');
-  const [clientSearchQuery, setClientSearchQuery] = useState("Público General");
+  const [clientMode, setClientMode] = useState<'public' | 'existing' | 'new'>('public');
+  const [clientSearchQuery, setClientSearchQuery] = useState("");
   const [isClientDropdownOpen, setIsClientDropdownOpen] = useState(false);
   const [paymentType, setPaymentType] = useState<'contado' | 'plazos'>('contado');
   const [initialPaymentStr, setInitialPaymentStr] = useState<string>('');
@@ -92,7 +93,7 @@ export default function POSPage() {
     if (cart.length === 0) return showAlert("Carrito vacío", "Debes agregar al menos un producto para procesar la venta.");
     
     if (paymentType === 'plazos') {
-       if(selectedClient === 'public') return showAlert("Cliente requerido", "Se requiere seleccionar un cliente registrado para gestionar cobros a plazos o crédito.");
+       if(clientMode === 'public') return showAlert("Cliente requerido", "Se requiere seleccionar un cliente registrado para gestionar cobros a plazos o crédito.");
        if(initialPayment <= 0 || initialPayment >= total) return showAlert("Anticipo inválido", "En pagos a plazos, el anticipo inicial debe ser mayor a $0 y menor al total del ticket.");
     }
 
@@ -107,8 +108,9 @@ export default function POSPage() {
       setCart([]);
       setInitialPaymentStr('');
       setSelectedClient('public');
-      setClientSearchQuery('Público General');
-      setIsMobileCartVisible(false); // Cerramos el carrito en móvil
+      setClientMode('public');
+      setClientSearchQuery('');
+      setIsMobileCartVisible(false);
       await getProducts().then(setProducts);
       showAlert("Venta Registrada", "La venta se guardó correctamente. El stock ha sido actualizado.");
     } catch(err) {
@@ -125,10 +127,11 @@ export default function POSPage() {
     try {
       const newClient = await createClient({
         nombre: quickClientForm.nombre,
-        telefono: quickClientForm.telefono,
+        telefono: quickClientForm.telefono || undefined,
         cumpleanos: quickClientForm.cumpleanos || undefined
       });
       setSelectedClient(newClient.id);
+      setClientMode('existing');
       setClientSearchQuery(newClient.nombre);
       setIsQuickClientOpen(false);
       setQuickClientForm({ nombre: '', telefono: '', cumpleanos: '' });
@@ -140,8 +143,9 @@ export default function POSPage() {
     }
   };
 
-  const filteredClients = clients.filter(c => 
-    normalize(c.nombre).includes(normalize(clientSearchQuery))
+  const filteredClients = clients.filter(c =>
+    normalize(c.nombre).includes(normalize(clientSearchQuery)) ||
+    (c.telefono && c.telefono.includes(clientSearchQuery))
   );
 
   const filteredProducts = products.filter(p => {
@@ -247,58 +251,89 @@ export default function POSPage() {
 
         <div className={styles.checkoutBox}>
           {/* Client Select */}
-          <div style={{ marginBottom: "1.25rem", position: 'relative' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-              <label style={{ fontSize: "0.875rem", fontWeight: 700 }}>Cliente Asignado</label>
-              <button 
+          <div style={{ marginBottom: "1.25rem" }}>
+            <label style={{ fontSize: "0.875rem", fontWeight: 700, display: 'block', marginBottom: '0.5rem' }}>Cliente Asignado</label>
+
+            {/* Mode tabs */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.4rem', marginBottom: '0.75rem' }}>
+              <button
                 type="button"
-                onClick={() => setIsQuickClientOpen(true)}
-                style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '0.75rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
+                onClick={() => { setClientMode('public'); setSelectedClient('public'); setClientSearchQuery(''); setIsClientDropdownOpen(false); }}
+                style={{ padding: '0.5rem 0.25rem', borderRadius: 'var(--radius-md)', border: '2px solid', borderColor: clientMode === 'public' ? 'var(--primary)' : 'var(--border-color)', background: clientMode === 'public' ? 'var(--primary)' : 'var(--background)', color: clientMode === 'public' ? 'white' : 'var(--text-muted)', fontWeight: 700, fontSize: '0.75rem', cursor: 'pointer', transition: 'all 0.15s' }}
               >
-                <UserPlus size={14} /> Registrar Nuevo
+                Público General
+              </button>
+              <button
+                type="button"
+                onClick={() => { setClientMode('existing'); setSelectedClient('public'); setClientSearchQuery(''); setTimeout(() => document.getElementById('client-search-input')?.focus(), 50); }}
+                style={{ padding: '0.5rem 0.25rem', borderRadius: 'var(--radius-md)', border: '2px solid', borderColor: clientMode === 'existing' ? 'var(--primary)' : 'var(--border-color)', background: clientMode === 'existing' ? 'var(--primary)' : 'var(--background)', color: clientMode === 'existing' ? 'white' : 'var(--text-muted)', fontWeight: 700, fontSize: '0.75rem', cursor: 'pointer', transition: 'all 0.15s' }}
+              >
+                Existente
+              </button>
+              <button
+                type="button"
+                onClick={() => { setClientMode('new'); setIsQuickClientOpen(true); }}
+                style={{ padding: '0.5rem 0.25rem', borderRadius: 'var(--radius-md)', border: '2px solid', borderColor: clientMode === 'new' ? 'var(--primary)' : 'var(--border-color)', background: clientMode === 'new' ? 'var(--primary)' : 'var(--background)', color: clientMode === 'new' ? 'white' : 'var(--text-muted)', fontWeight: 700, fontSize: '0.75rem', cursor: 'pointer', transition: 'all 0.15s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+              >
+                <UserPlus size={12} /> Nuevo
               </button>
             </div>
-            <div style={{ position: 'relative' }}>
-              <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', zIndex: 5 }} />
-              <input 
-                type="text" 
-                placeholder="Buscar cliente..." 
-                value={clientSearchQuery} 
-                onChange={e => {
+
+            {/* Client search — only when mode is existing */}
+            {clientMode === 'existing' && (
+              <div style={{ position: 'relative' }}>
+                <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', zIndex: 5 }} />
+                <input
+                  id="client-search-input"
+                  type="text"
+                  placeholder="Buscar por nombre o teléfono..."
+                  value={clientSearchQuery}
+                  onChange={e => {
                     setClientSearchQuery(e.target.value);
                     setIsClientDropdownOpen(true);
-                    if(!e.target.value) {
-                       setSelectedClient('public');
-                    } else {
-                       const match = clients.find(c => normalize(c.nombre) === normalize(e.target.value));
-                       if(match) setSelectedClient(match.id);
-                       else setSelectedClient('public');
-                    }
-                }}
-                onFocus={() => {
-                  setIsClientDropdownOpen(true);
-                  if(clientSearchQuery === "Público General") setClientSearchQuery("");
-                }}
-                onBlur={() => setTimeout(() => {
-                  setIsClientDropdownOpen(false);
-                  if(clientSearchQuery === "") setClientSearchQuery("Público General");
-                }, 200)}
-                className={styles.select}
-                style={{ width: '100%', marginBottom: 0, padding: '0.75rem 0.75rem 0.75rem 2.5rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '0.875rem' }}
-              />
-              {isClientDropdownOpen && clientSearchQuery !== "Público General" && (
-                <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--surface)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', zIndex: 20, maxHeight: '200px', overflowY: 'auto', boxShadow: 'var(--shadow-md)', marginTop: '4px' }}>
-                    <div style={{ padding: '0.75rem', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', background: selectedClient === 'public' ? 'rgba(255,255,255,0.05)' : 'transparent', color: 'var(--text-main)', fontWeight: 600, fontSize: '0.875rem' }} onMouseDown={() => { setSelectedClient('public'); setClientSearchQuery("Público General"); setIsClientDropdownOpen(false); }}>
-                        ✓ Público General
-                    </div>
-                    {filteredClients.map(c => (
-                        <div key={c.id} style={{ padding: '0.75rem', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', background: selectedClient === c.id ? 'var(--primary)' : 'transparent', color: selectedClient === c.id ? 'white' : 'var(--text-main)', fontSize: '0.875rem' }} onMouseDown={() => { setSelectedClient(c.id); setClientSearchQuery(c.nombre); setIsClientDropdownOpen(false); }}>
-                          {c.nombre} <span style={{ fontSize: '0.7rem', opacity: 0.6 }}>({c.telefono})</span>
-                        </div>
+                    const match = clients.find(c => normalize(c.nombre) === normalize(e.target.value));
+                    setSelectedClient(match ? match.id : 'public');
+                  }}
+                  onFocus={() => setIsClientDropdownOpen(true)}
+                  onBlur={() => setTimeout(() => setIsClientDropdownOpen(false), 200)}
+                  style={{ width: '100%', padding: '0.75rem 0.75rem 0.75rem 2.5rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '0.875rem', boxSizing: 'border-box' }}
+                />
+                {isClientDropdownOpen && (
+                  <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--surface)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', zIndex: 20, maxHeight: '200px', overflowY: 'auto', boxShadow: 'var(--shadow-md)', marginTop: '4px' }}>
+                    {filteredClients.length === 0 ? (
+                      <div style={{ padding: '0.75rem', color: 'var(--text-muted)', fontSize: '0.875rem' }}>Sin resultados</div>
+                    ) : filteredClients.map(c => (
+                      <div
+                        key={c.id}
+                        style={{ padding: '0.75rem', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', background: selectedClient === c.id ? 'var(--primary)' : 'transparent', color: selectedClient === c.id ? 'white' : 'var(--text-main)', fontSize: '0.875rem' }}
+                        onMouseDown={() => { setSelectedClient(c.id); setClientSearchQuery(c.nombre); setIsClientDropdownOpen(false); }}
+                      >
+                        <span style={{ fontWeight: 700 }}>{c.nombre}</span>
+                        {c.telefono && <span style={{ fontSize: '0.7rem', opacity: 0.6, marginLeft: '6px' }}>{c.telefono}</span>}
+                      </div>
                     ))}
-                </div>
-              )}
-            </div>
+                  </div>
+                )}
+                {/* Selected client chip */}
+                {selectedClient !== 'public' && (() => {
+                  const c = clients.find(cl => cl.id === selectedClient);
+                  return c ? (
+                    <div style={{ marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255,77,109,0.1)', border: '1px solid var(--primary)', borderRadius: 'var(--radius-md)', padding: '0.4rem 0.75rem', fontSize: '0.8rem' }}>
+                      <span style={{ fontWeight: 800, color: 'var(--primary)' }}>{c.nombre}</span>
+                      <span style={{ color: 'var(--text-muted)' }}>— Total gastado: ${c.total_compras.toFixed(2)}</span>
+                      <button type="button" onClick={() => { setSelectedClient('public'); setClientSearchQuery(''); }} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={14} /></button>
+                    </div>
+                  ) : null;
+                })()}
+              </div>
+            )}
+
+            {/* PG confirmation */}
+            {clientMode === 'public' && (
+              <div style={{ padding: '0.5rem 0.75rem', background: 'var(--background)', borderRadius: 'var(--radius-md)', fontSize: '0.8rem', color: 'var(--text-muted)', border: '1px solid var(--border-color)' }}>
+                Venta sin registro de cliente — no acumula historial.
+              </div>
+            )}
           </div>
 
           <div style={{ marginBottom: "1.25rem" }}>
@@ -442,14 +477,14 @@ export default function POSPage() {
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>Teléfono</label>
-                    <input required type="text" placeholder="Ej: 0000000000" value={quickClientForm.telefono} onChange={e => setQuickClientForm({...quickClientForm, telefono: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'white' }} />
+                    <input type="text" placeholder="Ej: 0000000000 (Opcional)" value={quickClientForm.telefono} onChange={e => setQuickClientForm({...quickClientForm, telefono: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'white' }} />
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>Cumpleaños (Opcional)</label>
                     <input type="date" value={quickClientForm.cumpleanos} onChange={e => setQuickClientForm({...quickClientForm, cumpleanos: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'white' }} />
                   </div>
                   <div style={{ marginTop: '1rem', display: 'flex', gap: '1rem' }}>
-                    <button type="button" onClick={() => setIsQuickClientOpen(false)} style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-md)', background: 'var(--background)', color: 'var(--text-main)', fontWeight: 600 }}>Cancelar</button>
+                    <button type="button" onClick={() => { setIsQuickClientOpen(false); setClientMode('public'); }} style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-md)', background: 'var(--background)', color: 'var(--text-main)', fontWeight: 600 }}>Cancelar</button>
                     <button type="submit" style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-md)', background: 'var(--primary)', color: 'white', fontWeight: 800 }}>Registrar</button>
                   </div>
               </form>

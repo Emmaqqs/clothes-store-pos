@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from "react";
 import styles from "./page.module.css";
-import { getClients, getSales, getSaleDetails, getProducts, Client, Sale, SaleDetail, Product, createClient, updateClient } from "../../../lib/api";
-import { Users, Plus, Cake, Gift, CalendarDays, Edit2, History, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, X, Search } from "lucide-react";
+import { getClients, getSales, getSaleDetails, getProducts, Client, Sale, SaleDetail, Product, createClient, updateClient, addManualExpense } from "../../../lib/api";
+import { Users, Plus, Cake, Gift, CalendarDays, Edit2, History, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, X, Search, PlusCircle } from "lucide-react";
 import { SystemAlert } from "../../../app/components/SystemAlert";
 import { LoadingModal } from "../../../app/components/LoadingModal";
 import { shortId, normalize } from "../../../lib/utils";
@@ -11,7 +11,7 @@ import { shortId, normalize } from "../../../lib/utils";
 export default function ClientesPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
-  const [modalType, setModalType] = useState<'historial' | 'editar' | null>(null);
+  const [modalType, setModalType] = useState<'historial' | 'editar' | 'gasto' | null>(null);
   const [clientSales, setClientSales] = useState<Sale[]>([]);
   const [clientSaleDetails, setClientSaleDetails] = useState<SaleDetail[]>([]);
   const [productsCache, setProductsCache] = useState<Product[]>([]);
@@ -22,6 +22,7 @@ export default function ClientesPage() {
   const [newClientForm, setNewClientForm] = useState({ nombre: '', telefono: '', cumpleanos: '' });
   const [editClientForm, setEditClientForm] = useState({ id: '', nombre: '', telefono: '', cumpleanos: '' });
   const [historySearch, setHistorySearch] = useState("");
+  const [gastoForm, setGastoForm] = useState({ monto: '', descripcion: '' });
 
 
   // Calendar State
@@ -44,11 +45,14 @@ export default function ClientesPage() {
     return (today.getMonth() + 1) === parseInt(bMonth, 10);
   };
 
-  const openModal = async (client: Client, type: 'historial' | 'editar') => {
+  const openModal = async (client: Client, type: 'historial' | 'editar' | 'gasto') => {
     setSelectedClient(client);
     setModalType(type);
     if (type === 'editar') {
        setEditClientForm({ id: client.id, nombre: client.nombre, telefono: client.telefono || '', cumpleanos: client.cumpleanos || '' });
+    }
+    if (type === 'gasto') {
+       setGastoForm({ monto: '', descripcion: '' });
     }
     if (type === 'historial') {
        setHistorySearch("");
@@ -105,6 +109,25 @@ export default function ClientesPage() {
      } finally {
        setIsLoading(false);
      }
+  };
+
+  const handleAddGasto = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedClient || !gastoForm.monto) return;
+    const monto = parseFloat(gastoForm.monto);
+    if (isNaN(monto) || monto <= 0) return;
+    setIsLoading(true);
+    try {
+      await addManualExpense(selectedClient.id, monto, gastoForm.descripcion);
+      setSysAlert("Gasto registrado exitosamente.");
+      closeModal();
+      setGastoForm({ monto: '', descripcion: '' });
+      await getClients().then(setClients);
+    } catch (err: any) {
+      setSysAlert("Error al registrar gasto: " + err.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
@@ -262,6 +285,9 @@ export default function ClientesPage() {
               <button className={styles.actionBtn} onClick={() => openModal(client, 'editar')}>
                  <Edit2 size={14} style={{ marginRight: '4px' }}/> Editar
               </button>
+              <button className={styles.actionBtn} onClick={() => openModal(client, 'gasto')} style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>
+                 <PlusCircle size={14} style={{ marginRight: '4px' }}/> Gasto
+              </button>
             </div>
           </div>
         ))}
@@ -271,7 +297,7 @@ export default function ClientesPage() {
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100}}>
            <div style={{ background: 'var(--surface)', padding: '2rem', borderRadius: 'var(--radius-lg)', width: '90%', maxWidth: '500px', boxShadow: 'var(--shadow-lg)'}}>
               <h2 style={{ marginBottom: '1.5rem', fontWeight: 800 }}>
-                {modalType === 'historial' ? `Historial de ${selectedClient?.nombre}` : `Editar Cliente`}
+                {modalType === 'historial' ? `Historial de ${selectedClient?.nombre}` : modalType === 'gasto' ? `Registrar Gasto — ${selectedClient?.nombre}` : `Editar Cliente`}
               </h2>
               
               {modalType === 'historial' && (
@@ -306,7 +332,7 @@ export default function ClientesPage() {
                                       <div style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                          Ticket {shortId(sale.id)}
                                       </div>
-                                      <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>{new Date(sale.fecha).toLocaleDateString()} - {sale.tipo_pago.toUpperCase()}</div>
+                                      <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>{new Date(sale.fecha).toLocaleDateString()} - {sale.estado === 'manual' ? <span style={{ color: 'var(--primary)', fontWeight: 700 }}>GASTO EXT.</span> : sale.tipo_pago.toUpperCase()}</div>
                                    </div>
                                    <div style={{ textAlign: 'right' }}>
                                       <div style={{ fontWeight: 900, color: 'var(--primary)', fontSize: '1.1rem' }}>${sale.total.toFixed(2)}</div>
@@ -315,17 +341,26 @@ export default function ClientesPage() {
                                 </div>
                                 
                                 <div style={{ background: 'var(--background)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.85rem' }}>
-                                   <div style={{ fontWeight: 800, marginBottom: '0.5rem', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Artículos comprados:</div>
-                                   {details.length === 0 ? <div style={{ color: 'var(--text-muted)' }}>Sin detalles disponibles.</div> : null}
-                                   {details.map(d => {
-                                      const prod = productsCache.find(p => p.id === d.producto_id);
-                                      return (
-                                        <div key={d.id} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', alignItems: 'center' }}>
-                                          <span style={{ fontWeight: 600 }}>{d.cantidad}x <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>{prod?.nombre || 'Desconocido'}</span> (Talla: {d.talla_seleccionada})</span>
-                                          <span style={{ fontWeight: 700 }}>${d.subtotal.toFixed(2)}</span>
-                                        </div>
-                                      );
-                                   })}
+                                   {sale.estado === 'manual' ? (
+                                     <>
+                                       <div style={{ fontWeight: 800, marginBottom: '0.5rem', color: 'var(--primary)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Gasto externo</div>
+                                       <div style={{ color: 'var(--text-muted)' }}>{sale.notas || 'Sin descripción'}</div>
+                                     </>
+                                   ) : (
+                                     <>
+                                       <div style={{ fontWeight: 800, marginBottom: '0.5rem', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Artículos comprados:</div>
+                                       {details.length === 0 ? <div style={{ color: 'var(--text-muted)' }}>Sin detalles disponibles.</div> : null}
+                                       {details.map(d => {
+                                          const prod = productsCache.find(p => p.id === d.producto_id);
+                                          return (
+                                            <div key={d.id} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', alignItems: 'center' }}>
+                                              <span style={{ fontWeight: 600 }}>{d.cantidad}x <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>{prod?.nombre || 'Desconocido'}</span> (Talla: {d.talla_seleccionada})</span>
+                                              <span style={{ fontWeight: 700 }}>${d.subtotal.toFixed(2)}</span>
+                                            </div>
+                                          );
+                                       })}
+                                     </>
+                                   )}
                                 </div>
                              </div>
                              );
@@ -355,6 +390,42 @@ export default function ClientesPage() {
                        <button type="submit" style={{ background: 'var(--primary)', color: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', fontWeight: 600}}>Guardar Cambios</button>
                     </div>
                  </form>
+              )}
+
+              {modalType === 'gasto' && (
+                <form onSubmit={handleAddGasto} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '-0.5rem' }}>
+                    Registra un gasto o compra que no esté vinculado a un producto del inventario.
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <label style={{ fontSize: '0.875rem', fontWeight: 600 }}>Monto ($)</label>
+                    <input
+                      required
+                      autoFocus
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      placeholder="0.00"
+                      value={gastoForm.monto}
+                      onChange={e => setGastoForm({ ...gastoForm, monto: e.target.value })}
+                      style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '1rem' }}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <label style={{ fontSize: '0.875rem', fontWeight: 600 }}>Descripción</label>
+                    <input
+                      type="text"
+                      placeholder="Ej: Zapatos por encargo, servicio, etc."
+                      value={gastoForm.descripcion}
+                      onChange={e => setGastoForm({ ...gastoForm, descripcion: e.target.value })}
+                      style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)', fontSize: '1rem' }}
+                    />
+                  </div>
+                  <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>
+                    <button type="button" onClick={closeModal} style={{ background: 'var(--background)', color: 'var(--text-main)', padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', fontWeight: 600 }}>Cancelar</button>
+                    <button type="submit" style={{ background: 'var(--primary)', color: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', fontWeight: 600 }}>Registrar Gasto</button>
+                  </div>
+                </form>
               )}
 
               {modalType === 'historial' && (
