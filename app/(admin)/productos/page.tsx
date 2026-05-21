@@ -187,7 +187,7 @@ export default function ProductsPage() {
                 <td>
                   <div className={styles.productCell}>
                     <img 
-                      src={product.imagen_url} 
+                      src={product.imagen_url || undefined} 
                       alt={product.nombre} 
                       className={styles.productImg}
                     />
@@ -236,7 +236,7 @@ export default function ProductsPage() {
             return (
               <div key={p.id} className={styles.productCard} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                  <div className={styles.cardTop}>
-                    <img src={p.imagen_url} alt={p.nombre} className={styles.cardImg} />
+                    <img src={p.imagen_url || undefined} alt={p.nombre} className={styles.cardImg} />
                     <div className={styles.cardDetails}>
                        <div className={styles.cardName}>{p.nombre}</div>
                        <div className={styles.cardMeta}>
