@@ -204,6 +204,7 @@
     gap: 0.75rem;
   }
 
+
   .floatingCartBtn {
     position: fixed;
     bottom: 2rem;
@@ -221,6 +222,26 @@
     z-index: 40;
     border: none;
     white-space: nowrap;
+  }
+
+  .floatingNewSaleBtn {
+    position: fixed;
+    bottom: 2rem;
+    left: 1.5rem;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: white;
+    border: none;
+    font-size: 1.5rem;
+    font-weight: 800;
+    box-shadow: var(--shadow-lg);
+    z-index: 41;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
   }
 
   .cartBadge {
@@ -246,5 +267,9 @@
 @media (min-width: 1025px) {
   .mobileCloseCart {
     display: none !important;
+  }
+
+  .floatingNewSaleBtn {
+    display: none;
   }
 }

@@ -80,7 +80,8 @@ CREATE TABLE public.sales (
     tipo_pago TEXT CHECK (tipo_pago IN ('contado', 'plazos')),
     pago_inicial NUMERIC(10, 2) DEFAULT 0.00,
     saldo_pendiente NUMERIC(10, 2) DEFAULT 0.00,
-    estado TEXT DEFAULT 'completada' CHECK (estado IN ('completada', 'cancelada'))
+    estado TEXT DEFAULT 'completada' CHECK (estado IN ('completada', 'cancelada')),
+    notas TEXT
 );
 
 -- 8. Detalles de Venta (Productos por ticket)

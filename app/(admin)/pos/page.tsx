@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import styles from "./page.module.css";
-import { getProducts, getClients, createSale, createClient, Product, Client, SizeStock } from "../../../lib/api";
+import { getProducts, getClients, createSale, createClient, createProduct, Product, Client, SizeStock } from "../../../lib/api";
 import { ShoppingCart, Search, X, UserPlus } from "lucide-react";
 import { LoadingModal } from "../../../app/components/LoadingModal";
 import { normalize } from "../../../lib/utils";
@@ -28,6 +28,8 @@ export default function POSPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isQuickClientOpen, setIsQuickClientOpen] = useState(false);
   const [quickClientForm, setQuickClientForm] = useState({ nombre: '', telefono: '', cumpleanos: '' });
+  const [isManualProductOpen, setIsManualProductOpen] = useState(false);
+  const [manualProductForm, setManualProductForm] = useState({ nombre: '', precio: '', talla: '', cantidad: '1' });
 
   useEffect(() => {
     getProducts().then(setProducts);
@@ -174,7 +176,7 @@ export default function POSPage() {
                 />
             </div>
         </div>
-        
+
         <div className={styles.grid}>
           {filteredProducts.map((p) => {
              const stockGeneral = getGlobalStock(p);
@@ -222,6 +224,14 @@ export default function POSPage() {
             <X size={24} />
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setIsManualProductOpen(true)}
+          style={{ width: '100%', padding: '0.85rem', borderRadius: 'var(--radius-md)', background: 'rgba(76, 5, 25, 0.1)', color: 'var(--primary)', fontWeight: 800, border: '2px dashed var(--primary)', cursor: 'pointer', fontSize: '0.9rem', transition: 'all 0.2s', marginBottom: '1.25rem' }}
+        >
+          + Producto Manual
+        </button>
         
         <div className={styles.cartList}>
           {cart.length === 0 ? (
@@ -462,8 +472,88 @@ export default function POSPage() {
         </button>
       )}
 
+      {/* Floating new sale button for mobile */}
+      {!isMobileCartVisible && (
+        <button
+          className={styles.floatingNewSaleBtn}
+          onClick={() => {
+            setCart([]);
+            setClientMode('public');
+            setSelectedClient('public');
+            setClientSearchQuery('');
+            setPaymentType('contado');
+            setInitialPaymentStr('');
+            setIsMobileCartVisible(true);
+          }}
+          title="Nueva venta"
+        >
+          +
+        </button>
+      )}
+
       {/* Loading Modal */}
       {isLoading && <LoadingModal message="Procesando..." submessage="Sincronizando datos con el servidor seguro." />}
+
+      {/* Manual Product Modal */}
+      {isManualProductOpen && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000}}>
+           <div style={{ background: 'var(--surface)', padding: '2rem', borderRadius: 'var(--radius-lg)', width: '90%', maxWidth: '500px', boxShadow: 'var(--shadow-lg)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+                <h2 style={{ fontWeight: 800, margin: 0 }}>Agregar Producto Manual</h2>
+                <button onClick={() => setIsManualProductOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={24} /></button>
+              </div>
+              <form onSubmit={async (e) => {
+                e.preventDefault();
+                if(!manualProductForm.nombre || !manualProductForm.precio) return;
+                setIsLoading(true);
+                try {
+                  const talla = manualProductForm.talla && manualProductForm.talla.trim() !== '' ? manualProductForm.talla : 'Única';
+                  const cantidadNum = Math.max(1, parseInt(manualProductForm.cantidad || '1', 10));
+                  const precioNum = parseFloat(manualProductForm.precio);
+                  const newProd = await createProduct({
+                    nombre: manualProductForm.nombre,
+                    precio: precioNum,
+                    imagenes: [],
+                    categoria: 'Manual',
+                    subcategoria: undefined,
+                    tallas: [{ talla, stock: 99999 }]
+                  } as any);
+                  setCart(prev => [...prev, { producto: newProd, talla, cantidad: cantidadNum }]);
+                  await getProducts().then(setProducts);
+                  setIsManualProductOpen(false);
+                  setManualProductForm({ nombre: '', precio: '', talla: '', cantidad: '1' });
+                } catch (err) {
+                  showAlert('Error', 'No se pudo crear el producto manual.');
+                } finally {
+                  setIsLoading(false);
+                }
+              }} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <label style={{ fontSize: '0.875rem', fontWeight: 700 }}>Nombre del Producto</label>
+                  <input autoFocus required type="text" placeholder="Ej: Reparación, Encargo, etc." value={manualProductForm.nombre} onChange={e => setManualProductForm({...manualProductForm, nombre: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)' }} />
+                </div>
+                <div style={{ display: 'flex', gap: '1rem' }}>
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <label style={{ fontSize: '0.875rem', fontWeight: 700 }}>Precio ($)</label>
+                    <input required type="number" step="0.01" min="0" placeholder="0.00" value={manualProductForm.precio} onChange={e => setManualProductForm({...manualProductForm, precio: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)' }} />
+                  </div>
+                  <div style={{ width: '120px', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <label style={{ fontSize: '0.875rem', fontWeight: 700 }}>Cantidad</label>
+                    <input required type="number" min="1" placeholder="1" value={manualProductForm.cantidad} onChange={e => setManualProductForm({...manualProductForm, cantidad: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)' }} />
+                  </div>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <label style={{ fontSize: '0.875rem', fontWeight: 700 }}>Talla / Descripción (Opcional)</label>
+                  <input type="text" placeholder="Ej: Única, 38, M, etc." value={manualProductForm.talla} onChange={e => setManualProductForm({...manualProductForm, talla: e.target.value})} style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', background: 'var(--background)', color: 'var(--text-main)' }} />
+                </div>
+                <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
+                  <button type="button" onClick={() => setIsManualProductOpen(false)} style={{ flex: 1, padding: '0.85rem', borderRadius: 'var(--radius-md)', background: 'var(--background)', color: 'var(--text-main)', fontWeight: 700, border: '1px solid var(--border-color)' }}>Cancelar</button>
+                  <button type="submit" style={{ flex: 1, padding: '0.85rem', borderRadius: 'var(--radius-md)', background: 'var(--primary)', color: 'white', fontWeight: 800, border: 'none', cursor: 'pointer' }}>Agregar al Carrito</button>
+                </div>
+              </form>
+           </div>
+        </div>
+      )}
 
       {/* Quick Client Modal */}
       {isQuickClientOpen && (
