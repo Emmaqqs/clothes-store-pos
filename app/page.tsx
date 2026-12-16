@@ -15,7 +15,7 @@ interface CartItem {
 
 export default function LandingPage() {
   const [products, setProducts] = useState<Product[]>([]);
-  const [telefonoWhatsApp] = useState("0000000000");
+  const [telefonoWhatsApp] = useState(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "");
   
   const [categoryFilter, setCategoryFilter] = useState<string>("Todo");
   const [subcategoryFilter, setSubcategoryFilter] = useState<string>("Todas");

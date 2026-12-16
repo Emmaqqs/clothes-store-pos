@@ -107,7 +107,7 @@ CREATE TABLE public.sale_payments (
 );
 
 -- 10. Configuración Global (De 'page.tsx')
--- Tienes constante el número de WhatsApp `0000000000`
+-- Sustituye el número de ejemplo `0000000000`
 CREATE TABLE public.store_settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
