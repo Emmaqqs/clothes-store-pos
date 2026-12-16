@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+:root {
+  /* Pink / Rose elegant color scheme */
+  --primary: #f43f5e; /* Rose 500 */
+  --primary-hover: #e11d48; /* Rose 600 */
+  --secondary: #fb7185; /* Rose 400 */
+  --background: #fff1f2; /* Soft pink-tinted white for body */
+  --surface: #ffffff; /* Pure white for cards */
+  --text-main: #4c0519; /* Very dark rich magenta */
+  --text-muted: #9f1239; /* Mid-dark magenta for secondary text */
+  --border-color: #ffe4e6; /* Soft pink border */
+  --shadow-sm: 0 1px 3px rgba(159, 18, 57, 0.08);
+  --shadow-md: 0 4px 10px rgba(159, 18, 57, 0.12);
+  --shadow-lg: 0 10px 25px rgba(225, 29, 72, 0.15);
+  --radius-md: 0.75rem;
+  --radius-lg: 1.25rem;
+  --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary: #fb7185; 
+    --primary-hover: #fda4af;
+    --background: #111827; /* Dark grayish-blue for contrast */
+    --surface: #1f2937; /* Slightly lighter gray */
+    --text-main: #fce7f3; /* Very light pink text */
+    --text-muted: #fbcfe8; /* Muted pink */
+    --border-color: #374151;
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--text-main);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+  font-family: inherit;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--text-main);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.title-main {
+  font-size: 2.5rem;
+  margin-bottom: 2rem;
+  background: linear-gradient(135deg, var(--primary), #ec4899);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
